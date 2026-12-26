@@ -4,7 +4,9 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parent.parent
-BASE = subprocess.check_output(['git', 'show', 'e9652f1:script.lua'], cwd=ROOT).decode('utf-8-sig').replace('\r\n', '\n')
+ORIGINAL_BYTES = subprocess.check_output(['git', 'show', 'e9652f1:script.lua'], cwd=ROOT)
+NEWLINE = '\r\n' if b'\r\n' in ORIGINAL_BYTES else '\n'
+BASE = ORIGINAL_BYTES.decode('utf-8-sig').replace('\r\n', '\n')
 
 HELPER = '''-- Wallahi cooperative startup scheduler: scheduling only, no access changes.
 local wallahiStartupCheckpoint = (function()
@@ -122,5 +124,5 @@ def patch():
 
 if __name__ == '__main__':
     patched = patch()
-    (ROOT / 'script.lua').write_bytes(patched.replace('\n', '\r\n').encode('utf-8'))
+    (ROOT / 'script.lua').write_bytes(patched.replace('\n', NEWLINE).encode('utf-8'))
     print('Added startup checkpoints; access checks and external loads retained.')
