@@ -1,0 +1,3 @@
+script.lua -text
+*.md text eol=lf
+loader.lua text eol=lf
