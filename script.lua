@@ -1142,7 +1142,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-3", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-4", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -1162,7 +1162,7 @@ local wallahiStartupCheckpoint = (function()
     end
 end)()
 local function wallahiStartupRequire(module)
-    wallahiStartupCheckpoint("before module", false)
+    wallahiStartupCheckpoint("before module: " .. tostring(module), false)
     local result = require(module)
     wallahiStartupCheckpoint("after module", false)
     return result
@@ -1191,7 +1191,15 @@ gameApi.Setup = function(api)
 	api.MemoryMatch = wallahiStartupRequire(ReplicatedStorage.Gui.MemoryMatch).RegisterTileSelected
 	api.LocalCollect = wallahiStartupRequire(ReplicatedStorage.Collectors.LocalCollect).Run
 	api.LocalPlanters = wallahiStartupRequire(ReplicatedStorage.LocalPlanters).CheckForNearbyHarvestablePlanters
-	api.MemoryMatchManager = wallahiStartupRequire(ReplicatedStorage.MemoryMatchManager).SetActiveGame
+	do
+		local ok, manager = pcall(wallahiStartupRequire, ReplicatedStorage:FindFirstChild("MemoryMatchManager"))
+		if ok and type(manager) == "table" and type(manager.SetActiveGame) == "function" then
+			api.MemoryMatchManager = manager.SetActiveGame
+		else
+			getgenv().WallahiStartup.MemoryMatchError = ok and "SetActiveGame unavailable" or tostring(manager)
+			warn("[wallahi] Memory Match unavailable this session", getgenv().WallahiStartup.MemoryMatchError)
+		end
+	end
 	api.ClientMonsterTools = wallahiStartupRequire(ReplicatedStorage.ClientMonsterTools).GetSpawnerCooldown
 	api.RoboBearGuiClose = wallahiStartupRequire(ReplicatedStorage.Gui.RoboBearGui).ClosePromptBox
 	api.GateManager = wallahiStartupRequire(ReplicatedStorage.GateManager).UpdateGateColors
@@ -42932,6 +42940,7 @@ end)()
 			end
 
 			local now = os.clock()
+			if not gameApi.MemoryMatchManager then return end
 			local matchGame = debug.getupvalue(gameApi.MemoryMatchManager, 2)
 			if not matchGame then
 				logger.warn("Active memory match game is nil")
@@ -54903,6 +54912,7 @@ end)()
         getgenv().FullHiveAtlasToyAdmission=toyAdmission
         toyUse.Do = function(toySelf, name, v141)
             if name=="Night Memory Match"then return end
+            if not gameApi.MemoryMatchManager and string.find(name,"Memory Match",1,true) then return end
             if not toyAdmission.inspect(name,not v141)then return end
             if name=="Mythic Meteor Shower"then
                 local discovered=gameApi:Cache("DiscoveredBees")
@@ -64407,16 +64417,15 @@ if isfile("atlasplanters-" .. localPlayer.Name .. ".json") then
 	end
 end
 
-local setupAttempts = 0
-
-while not (not (setupAttempts < 5) or not (not pcall(gameApi.SetupSecureCall) or not pcall(gameApi.Setup, gameApi))) do
-	task.wait(0.1)
-	setupAttempts += 1
-end
-
-if setupAttempts == 5 then
-	local StarterGui = getService("StarterGui")
-	return StarterGui:SetCore("SendNotification", { Title = "Warning", Text = "Your executor is not supported.", Duration = 10 })
+do
+	local ok, why = pcall(function()
+		gameApi.SetupSecureCall()
+		gameApi.Setup(gameApi)
+	end)
+	if not ok then
+		getgenv().WallahiStartup.Error = tostring(why)
+		error("Atlas setup failed: " .. tostring(why), 0)
+	end
 end
 
 do
