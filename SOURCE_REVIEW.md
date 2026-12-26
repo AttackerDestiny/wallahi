@@ -1,4 +1,4 @@
-> Current visible-walk-1 supersedes the historical review below. Movement forces/speed/collision bypasses, UI tweens and optional executable add-ons are removed; native UI and account access decisions remain. Build reference: full-hive-assist/a5276b4. Live verification is pending.
+> Current visible-walk-2 supersedes the historical review below. Movement forces/speed/collision bypasses, UI tweens and optional executable add-ons are removed; native UI and account access decisions remain. Build reference: full-hive-assist/e3b90c2. Live verification is pending.
 
 # Supplied source review
 

@@ -10,6 +10,7 @@ tail='localPlayer:Kick("You are blacklisted'
 assert BASE[BASE.index(tail):]==s[s.index(tail):],'Denial path changed'
 assert 'Instance.new("ScreenGui")'in s and 'return switchApi'in s,'Native visible UI missing'
 assert 'FullHiveAtlasHeadless'not in s and 'createHeadlessControls'not in s
+assert 'secureCall = newcclosure'not in s and 'Native call worker terminated before completion'in s
 assert not re.search(r'TweenService|TweenInfo|TweenSize|noclip|\.WalkSpeed\s*=|(?<!Respect)CanCollide\s*=|CanTouch\s*=|Instance.new\("(?:AlignPosition|AlignOrientation|BodyVelocity|BodyPosition)"\)',s,re.I)
 assert 'if name=="Night Memory Match"then return end'in s and 'cfg.memorymatch.night=false'in s
 assert 'if target2 and isPathClear(target2,v135,true,true)'in s and 'local crabMoveAt=0'in s
