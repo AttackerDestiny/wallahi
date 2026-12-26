@@ -1142,7 +1142,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-2", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-3", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -43468,34 +43468,50 @@ end)()
 		end
 	end
 
+	local function claimedHive()
+		local ref = localPlayer:FindFirstChild("Honeycomb")
+		return ref and ref.Value
+	end
+
 	local function claimHiveSlot(slotIndex)
 		local hive = workspace.Honeycombs:FindFirstChild("Hive" .. slotIndex)
-
-		if not (not hive or hive.Owner.Value) then
-			for i = 1, 4 do
-				if pcall(goTo, hive.patharrow.Base.Position, "Hive") then
-					break
-				end
-
-				if i ~= 4 then
-					continue
-				end
-				return
-			end
-
-			local platform=hive:FindFirstChild("Platform")
-			platform=platform and platform.Value
-            local standing=platform and(platform:IsA("BasePart")and platform or platform.PrimaryPart or platform:FindFirstChildWhichIsA("BasePart",true))
-			if standing and not hive.Owner.Value and distanceTo(standing.Position,true)<=12 then
-				-- Use the exact native hive activatable; translated UI text is not identity.
-				secureCall(gameApi.Hives,localPlayer,platform)
-				local now = os.clock()
-
-				while not localPlayer:FindFirstChild("Honeycomb") and os.clock() - now < 2 do
-					RunService.Heartbeat:Wait()
-				end
+		if not hive or hive.Owner.Value or claimedHive() then return end
+		local platform = hive.Platform.Value
+		if not platform then return end
+		local target = hive.patharrow.Base.Position
+		local native = require(game.ReplicatedStorage.Activatables.Hives)
+		if secureCall(native.Search, localPlayer) ~= platform then
+			goTo(target, "Hive")
+		end
+		if not cfg or claimedHive() or hive.Owner.Value then return end
+		local humanoid = getHumanoid()
+		if humanoid.FloorMaterial == Enum.Material.Air or secureCall(native.Search, localPlayer) ~= platform then
+			-- Travel can finish inside the route tolerance but outside the prompt.
+			humanoid:MoveTo(target)
+			local reached = humanoid.MoveToFinished:Wait()
+			if not reached and secureCall(native.Search, localPlayer) ~= platform then
+				error("Hive platform approach blocked", 0)
 			end
 		end
+		if not cfg or claimedHive() or hive.Owner.Value then return end
+		assert(humanoid.FloorMaterial ~= Enum.Material.Air and secureCall(native.Search, localPlayer) == platform,
+			"Hive platform interaction unavailable")
+		if claimedHive() or hive.Owner.Value or hive.Platform.Value ~= platform then return end
+		local prompt = secureCall(native.ButtonText, localPlayer, platform)
+		local ref = platform:FindFirstChild("PlayerRef")
+		if claimedHive() or hive.Owner.Value or (ref and ref.Value) then return end
+		assert(prompt == "Claim Hive", "Native claim prompt unavailable")
+		local receipt = {Hive=hive.Name, State="sent", SentAt=os.clock()}
+		getgenv().WallahiHiveClaim = receipt
+		secureCall(gameApi.Hives, localPlayer, platform)
+		while cfg and not claimedHive() do
+			if hive.Owner.Value and hive.Owner.Value ~= localPlayer then
+				receipt.State = "taken"
+				return
+			end
+			RunService.Heartbeat:Wait()
+		end
+		if claimedHive() == hive then receipt.State = "verified" end
 	end
 
 	claimHive = function()
@@ -43503,34 +43519,14 @@ end)()
 			state.bees = 35
 			return
 		end
-
-		while not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) and cfg do
-			if not RunService.Heartbeat:Wait() then
-				break
-			end
-
-			if not _G.hive then
-				for i = 6, 1, -1 do
-					if not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) then
-						claimHiveSlot(i)
-						continue
-					end
-					break
-				end
-			else
-				claimHiveSlot(_G.hive)
-
-				if not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) then
-					for i = 1, 6 do
-						if not (localPlayer:FindFirstChild("Honeycomb") and localPlayer.Honeycomb.Value) then
-							claimHiveSlot(i)
-							continue
-						end
-						break
-					end
-				end
-			end
+		local preferred = tonumber(_G.hive)
+		if preferred and not claimedHive() then claimHiveSlot(preferred) end
+		for i = 6, 1, -1 do
+			if not cfg or claimedHive() then break end
+			if i ~= preferred then claimHiveSlot(i) end
 		end
+		if not cfg then return end
+		assert(claimedHive(), "No available hive platform")
 
 		while localPlayer.SpawnPos.Value.Position.Y < 0 do
 			RunService.Heartbeat:Wait()
