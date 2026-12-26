@@ -1,3 +1,5 @@
+> Current visible-walk-1 supersedes the historical review below. Movement forces/speed/collision bypasses, UI tweens and optional executable add-ons are removed; native UI and account access decisions remain. Build reference: full-hive-assist/a5276b4. Live verification is pending.
+
 # Supplied source review
 
 - Original file: `atlas_v1.0.lua`; published file: `script.lua`.

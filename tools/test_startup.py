@@ -1,5 +1,10 @@
 """Isolated scheduling/data checks. Never executes the full Atlas script."""
 from pathlib import Path
+if 'visible-walk-1' in (Path(__file__).resolve().parents[1]/'script.lua').read_text(encoding='utf-8'):
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name('test_visible.py')),run_name='__main__')
+    raise SystemExit(0)
+
 import re,subprocess,tempfile
 from patch_startup import ROOT,BASE,HELPER,patch,region,cooperative_table,fields
 

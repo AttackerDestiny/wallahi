@@ -1,6 +1,6 @@
 from pathlib import Path
 import subprocess,tempfile
-loader=Path('loader.lua').read_text(encoding='utf-8')
+loader=(Path(__file__).resolve().parents[1]/'loader.lua').read_text(encoding='utf-8')
 code='local source=[====['+loader+']====]\n'+r'''
 local checks=0
 local function check(v,msg)assert(v,msg);checks+=1 end

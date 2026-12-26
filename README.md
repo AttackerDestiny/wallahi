@@ -1,21 +1,19 @@
 # wallahi
 
-Atlas v1.0 source supplied by the repository owner, with cooperative startup scheduling in `script.lua`. Original authorship is retained. The original upload is preserved in commit `e9652f1`.
-
-## Loader
+Visible Atlas v1.0 build based on the user-supplied source. Original authorship and account access decisions remain. Atlas and Feather use separate loaders.
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/wallahi/main/loader.lua"))()
 ```
 
-Run this separately from Feather. Publishing this repository does not change or restart existing Atlas/Feather sessions.
+Current build: `visible-walk-1`. Native walking/jump/glider controls remain; character movement tweens, speed overrides, collision bypasses, artificial combat platforms and movement-force creation are removed. UI transitions apply immediately; the full native Atlas UI remains. Saved movement preferences cannot restore removed features. Native visible checkbox/slider setters are exported for Feather to verify actual settings. Night Memory Match stays disabled.
 
-## Source review
+Coconut Crab Walk selects at most one collection action per frame, rechecks existing targets against new warning areas, has its own movement clock, and disengages through normal walking at low health. Live survival has not yet been verified.
 
-The supplied file contains 68,046 lines and passes the Luau compiler. The current startup patch yields during module loading, UI construction and graph-table construction. Its original blacklist checks, external script downloads, telemetry integrations, movement features and shutdown behavior remain present. Compilation does not establish runtime correctness. See [SOURCE_REVIEW.md](SOURCE_REVIEW.md).
+Hive conversion sends one native owned-hive command and waits silently for observed server progress. Unknown outcomes retain `getgenv().WallahiHiveConversionReceipt` and never replay on a timer. Optional external hive/other-game executable add-ons are disabled; the Reload action uses this repository. Telemetry URLs and original account denial decisions remain unchanged.
 
-Startup diagnostics are available in `_G.WallahiStartup`. `Complete=true` means the allowed initialization path reached its normal final return. This does not bypass the original access checks. No watchdog settings, timeout limits, automatic restarts or retries are changed. A single blocking engine/executor operation cannot be preempted by these checkpoints.
+The loader refuses duplicate/half-loaded instances. Startup progress is in `_G.WallahiStartup` and `getgenv().WallahiStartup`. A clean-session test is still required before claiming this new build is live-verified. Do not stack it over a partial window.
 
-The standalone loader refuses to start over an existing or interrupted Atlas instance. It records download, compilation and execution status in `getgenv().WallahiLoader`; it never clears Atlas flags or retries startup.
+Generated source and build tools: [full-hive-assist a5276b4](https://github.com/AttackerDestiny/full-hive-assist/tree/a5276b4). Run `tools/build_atlas_visible.ps1` there. The build never invokes the archived headless renderer.
 
-QuackService08 clean-session observation: cooperative startup completed in 48.07 seconds with 71 yields, loading flag cleared, Home tab populated (5 labels/2 buttons), hive claimed, and Feather resumed its waiting-currency decision. Timestamp follow-up places the console warning about 20 seconds before the cooperative source began. No later startup timeout or dead-coroutine error appeared in the observed session. This is one successful session, not a guarantee for every device.
+Offline verification: Luau compilation, native waypoint-data equivalence, unchanged access/denial decisions, forbidden movement-write scan, visible UI and single-command conversion checks. Run `python tools/test_startup.py` and `python tools/test_loader.py`. Historical Service08 results describe the earlier cooperative startup build, not a live test of visible-walk-1.
