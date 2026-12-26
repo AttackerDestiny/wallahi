@@ -18,4 +18,4 @@ Startup diagnostics are available in `_G.WallahiStartup`. `Complete=true` means 
 
 The standalone loader refuses to start over an existing or interrupted Atlas instance. It records download, compilation and execution status in `getgenv().WallahiLoader`; it never clears Atlas flags or retries startup.
 
-QuackService08 clean-session observation: cooperative startup completed in 48.07 seconds with 71 yields, loading flag cleared, Home tab populated (5 labels/2 buttons), hive claimed, and Feather resumed its waiting-currency decision. A 15-second warning remained in the session console; this observation does not establish that every executor startup warning is eliminated.
+QuackService08 clean-session observation: cooperative startup completed in 48.07 seconds with 71 yields, loading flag cleared, Home tab populated (5 labels/2 buttons), hive claimed, and Feather resumed its waiting-currency decision. Timestamp follow-up places the console warning about 20 seconds before the cooperative source began. No later startup timeout or dead-coroutine error appeared in the observed session. This is one successful session, not a guarantee for every device.
