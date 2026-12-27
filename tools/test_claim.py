@@ -12,7 +12,11 @@ local platform={Name="Pad6",FindFirstChild=function(self,k)return self[k]end}
 local hive={Name="Hive6",HiveID={Value=3},FindFirstChild=function(self,k)return self[k]end,Platform={Value=platform},Owner={},patharrow={Base={Position=1}}}
 platform.Hive={Value=hive}
 local workspace={Honeycombs={FindFirstChild=function()return hive end}}
-local Enum={Material={Air=0}}
+local Enum={Material={Air=0},KeyCode={E="E"}}
+local button={Visible=true,Position={Y={Offset=4}},TextBox={Text="Claim Hive"}}
+local gameGui={ActivateButton=button}
+local focused=false
+local UserInputService={GetFocusedTextBox=function()return focused end}
 local function getHumanoid()return {FloorMaterial=1}end
 local env={WallahiStartup={}}
 local Vector3={new=function()return {}end}
@@ -22,9 +26,13 @@ local function getgenv()return env end
 local game={ReplicatedStorage={Activatables={Hives={}}}}
 local function require()return {Search=function()return platform end,ButtonText=function()return "Claim Hive"end}end
 local calls,ticks=0,0
-local gameApi={Hives=function()assert(env.WallahiHiveClaim.State=="dispatching" and not env.WallahiHiveClaim.DispatchReturned);calls+=1;assert(calls==1)end}
+local input={pressKey=function(key)assert(key=="E" and ticks>=10);assert(env.WallahiHiveClaim.State=="dispatching" and not env.WallahiHiveClaim.DispatchReturned);calls+=1;assert(calls==1)end}
 local function secureCall(fn,...)return fn(...)end
-local RunService={Heartbeat={Wait=function()ticks+=1;assert(ticks<=300);if calls>0 then assert(env.WallahiHiveClaim.DispatchReturned and env.WallahiHiveClaim.State=="awaiting-ownership")end;if ticks==300 then player.Honeycomb.Value=hive end return .1 end}}
+local RunService={Heartbeat={Wait=function()ticks+=1;assert(ticks<=300);
+ button.Visible=ticks>1
+ button.TextBox.Text=ticks>3 and "Claim Hive" or "Talk"
+ focused=ticks<=6
+ if calls>0 then assert(env.WallahiHiveClaim.DispatchReturned and env.WallahiHiveClaim.State=="awaiting-ownership")end;if ticks==300 then player.Honeycomb.Value=hive end return .1 end}}
 """+claim+"""
 end
 platform.Hive.Value=other
@@ -32,6 +40,7 @@ assert(not pcall(claimHive) and calls==0 and not env.WallahiHiveClaim)
 platform.Hive.Value=hive
 ticks=0
 claimHive()
+assert(env.WallahiStartup.Stage=="hive-verified")
 assert(env.WallahiHiveClaim.HiveID==3 and env.WallahiHiveClaim.Platform=="Pad6")
 assert(env.WallahiHiveClaim.VerifiedAt>=env.WallahiHiveClaim.ReturnedAt)
 assert(calls==1 and ticks==300 and env.WallahiHiveClaim.State=="verified")
@@ -45,7 +54,7 @@ claimHive()
 assert(other.Owner.Value and calls==1 and env.WallahiHiveClaim.Hive=="Hive6")
 player.Honeycomb.Value=nil
 calls,ticks=0,0
-gameApi.Hives=function()calls+=1;error("native exception") end
+input.pressKey=function()calls+=1;error("native exception") end
 assert(not pcall(claimHive) and calls==1)
 assert(env.WallahiHiveClaim.State=="dispatch-error" and not env.WallahiHiveClaim.DispatchReturned)
 print("PASS binding, dispatch failure, delayed ownership, existing hive, concurrent claim during failed travel")

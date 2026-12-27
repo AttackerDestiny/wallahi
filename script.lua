@@ -1846,7 +1846,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-11", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-12", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -44231,42 +44231,50 @@ end)()
 		assert(humanoid.FloorMaterial ~= Enum.Material.Air and secureCall(native.Search, localPlayer) == platform,
 			"Hive platform interaction unavailable")
 		if claimedHive() or hive.Owner.Value or hive.Platform.Value ~= platform then return end
-		-- Let the native interaction focus and the grounded approach settle before the only claim.
+		-- Wait for the game's displayed interaction to agree with its current
+		-- grounded target. Do not send E while a text box owns keyboard focus.
 		local character = localPlayer.Character
-		local since = os.clock()
-		local stable = 0
+		local button = gameGui.ActivateButton
+		local startup = getgenv().WallahiStartup
+		startup.Stage = "hive-focus"
+		local since, stable = os.clock(), 0
 		while stable < 0.35 do
 			local dt = RunService.Heartbeat:Wait()
-			if not cfg or claimedHive() or hive.Owner.Value then return end
+			if not cfg or claimedHive() or hive.Owner.Value or hive.Platform.Value ~= platform then return end
 			assert(localPlayer.Character == character and os.clock()-since < 10,"Hive approach interrupted")
-			local root = character.PrimaryPart
-			if humanoid.FloorMaterial ~= Enum.Material.Air and root.AssemblyLinearVelocity.Magnitude < 2
-				and secureCall(native.Search, localPlayer) == platform then
+			local prompt, disabled = secureCall(native.ButtonText, localPlayer, platform)
+			local focus = secureCall(native.Search, localPlayer)
+			if focus == platform and prompt == "Claim Hive" and not disabled
+				and button.Visible and button.Position.Y.Offset >= 0 and button.TextBox.Text == prompt
+				and not UserInputService:GetFocusedTextBox()
+				and humanoid.FloorMaterial ~= Enum.Material.Air and character.PrimaryPart.AssemblyLinearVelocity.Magnitude < 2 then
 				stable += math.min(dt,0.1)
 			else stable = 0 end
 		end
-		local prompt = secureCall(native.ButtonText, localPlayer, platform)
 		local ref = platform:FindFirstChild("PlayerRef")
-		if claimedHive() or hive.Owner.Value or (ref and ref.Value) or hive.Platform.Value ~= platform then return end
-		assert(prompt == "Claim Hive", "Native claim prompt unavailable")
-		-- ButtonEffect reads platform.Hive.Value.HiveID. Require both bindings
-		-- immediately before dispatch and distinguish a call from its return.
+		if not cfg or localPlayer.Character ~= character or claimedHive() or hive.Owner.Value
+			or (ref and ref.Value) or hive.Platform.Value ~= platform then return end
 		local binding = platform:FindFirstChild("Hive")
 		local hiveID = hive:FindFirstChild("HiveID")
 		if not binding or binding.Value ~= hive or not hiveID or not hiveID.Value then return end
+		-- Original Atlas claimed via the game's E handler. ButtonEffect is used
+		-- separately for owned-hive conversion, never as a claim fallback.
 		local receipt = {
 			Hive=hive.Name, HiveID=hiveID.Value, Platform=platform.Name,
 			State="dispatching", DispatchReturned=false, StartedAt=os.clock(),
 		}
 		getgenv().WallahiHiveClaim = receipt
-		local ok, why = pcall(secureCall, gameApi.Hives, localPlayer, platform)
+		startup.Stage = "hive-dispatch"
+		local ok, why = pcall(input.pressKey, Enum.KeyCode.E)
 		if not ok then
 			receipt.State = "dispatch-error"
+			startup.Stage = "hive-dispatch-error"
 			error(why, 0)
 		end
 		receipt.DispatchReturned = true
 		receipt.ReturnedAt = os.clock()
 		receipt.State = "awaiting-ownership"
+		startup.Stage = "hive-awaiting-ownership"
 		while cfg and not claimedHive() do
 			if localPlayer.Character ~= character then
 				receipt.State = "interrupted"
@@ -44281,6 +44289,7 @@ end)()
 		if claimedHive() == hive then
 			receipt.State = "verified"
 			receipt.VerifiedAt = os.clock()
+			startup.Stage = "hive-verified"
 		elseif claimedHive() then
 			receipt.State = "other-hive"
 		else
