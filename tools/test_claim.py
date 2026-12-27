@@ -5,7 +5,7 @@ claim=src[src.index("local function claimedHive()"):src.index("while localPlayer
 test="""
 local _G={hive=6}
 local cfg,claimHive=true,nil
-local player={Honeycomb={}}
+local player={Honeycomb={},Character={PrimaryPart={AssemblyLinearVelocity={Magnitude=0}}}}
 local localPlayer=player
 function player:FindFirstChild(k)return self[k]end
 local platform={FindFirstChild=function()end}
@@ -20,7 +20,7 @@ local function require()return {Search=function()return platform end,ButtonText=
 local calls,ticks=0,0
 local gameApi={Hives=function()calls+=1;assert(calls==1)end}
 local function secureCall(fn,...)return fn(...)end
-local RunService={Heartbeat={Wait=function()ticks+=1;assert(ticks<=300);if ticks==300 then player.Honeycomb.Value=hive end end}}
+local RunService={Heartbeat={Wait=function()ticks+=1;assert(ticks<=300);if ticks==300 then player.Honeycomb.Value=hive end return .1 end}}
 """+claim+"""
 end
 claimHive()

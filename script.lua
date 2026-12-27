@@ -1142,7 +1142,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-4", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-5", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -43506,6 +43506,20 @@ end)()
 		assert(humanoid.FloorMaterial ~= Enum.Material.Air and secureCall(native.Search, localPlayer) == platform,
 			"Hive platform interaction unavailable")
 		if claimedHive() or hive.Owner.Value or hive.Platform.Value ~= platform then return end
+		-- Let the native interaction focus and the grounded approach settle before the only claim.
+		local character = localPlayer.Character
+		local since = os.clock()
+		local stable = 0
+		while stable < 0.35 do
+			local dt = RunService.Heartbeat:Wait()
+			if not cfg or claimedHive() or hive.Owner.Value then return end
+			assert(localPlayer.Character == character and os.clock()-since < 10,"Hive approach interrupted")
+			local root = character.PrimaryPart
+			if humanoid.FloorMaterial ~= Enum.Material.Air and root.AssemblyLinearVelocity.Magnitude < 2
+				and secureCall(native.Search, localPlayer) == platform then
+				stable += math.min(dt,0.1)
+			else stable = 0 end
+		end
 		local prompt = secureCall(native.ButtonText, localPlayer, platform)
 		local ref = platform:FindFirstChild("PlayerRef")
 		if claimedHive() or hive.Owner.Value or (ref and ref.Value) then return end
@@ -43514,6 +43528,10 @@ end)()
 		getgenv().WallahiHiveClaim = receipt
 		secureCall(gameApi.Hives, localPlayer, platform)
 		while cfg and not claimedHive() do
+			if localPlayer.Character ~= character then
+				receipt.State = "interrupted"
+				error("Character changed before hive ownership was confirmed",0)
+			end
 			if hive.Owner.Value and hive.Owner.Value ~= localPlayer then
 				receipt.State = "taken"
 				return
@@ -58344,7 +58362,7 @@ do
 				end
 			end
 
-			if not (not combat.killtunnelbear or not (not not (bees >= 15) and (not combat.babylove or buffs.BabyLove))) then
+			if state.tunnelBlockedCharacter ~= localPlayer.Character and not (not combat.killtunnelbear or not (not not (bees >= 15) and (not combat.babylove or buffs.BabyLove))) then
 				local ok3 = not toyUse.time.tunnelbear
 
 				if not ok3 then
@@ -58361,9 +58379,57 @@ do
 
 
 					reportStatus(3)
-					logger.log("Killing Tunnel Bear")
 					local vector2 = Vector3.new(403, 7, -37)
-					goTo(vector2, "Tunnel Bear")
+					local character = localPlayer.Character
+					local report = {Stage="approach"}
+					getgenv().WallahiTunnel = report
+					local function enter()
+						local hum = getHumanoid()
+						local function segment(name, target, jump)
+							report.Stage = name
+							assert(localPlayer.Character == character and hum.Health > 0 and not state.stop, "Route interrupted")
+							if jump then
+								assert(hum.FloorMaterial ~= Enum.Material.Air, "Takeoff needs ground")
+								hum.Jump = true
+							end
+							local departed = not jump
+							local elapsed = 0
+							hum:MoveTo(target)
+							while elapsed < 7 do
+								local dt = RunService.Heartbeat:Wait()
+								assert(cfg and not state.stop and not state.break1 and localPlayer.Character == character and hum.Health > 0,"Route interrupted")
+								if dt > .5 then hum:MoveTo(target) else elapsed += dt end
+								local offset = getRootPart().Position - target
+								if hum.FloorMaterial == Enum.Material.Air then
+									departed = true
+								elseif departed and math.abs(offset.Y) <= 3 and Vector3.new(offset.X,0,offset.Z).Magnitude <= 2.5 then
+									return
+								end
+							end
+							error("No grounded arrival at " .. name,0)
+						end
+						local pos = getRootPart().Position
+						if not (pos.Y < 13 and pos.X >= 275 and pos.X <= 560 and math.abs(pos.Z+45)<16) then
+							local launch = Vector3.new(272,68,-56)
+							local power = hum.UseJumpPower and hum.JumpPower or math.sqrt(2*workspace.Gravity*hum.JumpHeight)
+							assert(power*power/(2*workspace.Gravity) >= 14,"Insufficient jump height")
+							goTo(Vector3.new(272,68,-68),"Tunnel entrance")
+							segment("launch",launch,false)
+							segment("roof",Vector3.new(272,82,-45),true)
+							segment("shaft",Vector3.new(284,5,-45),true)
+						end
+						segment("corridor",Vector3.new(403,5,-45),false)
+						report.Stage = "inside"
+					end
+					local arrived, failure = pcall(enter)
+					if not arrived then
+						report.Failure = tostring(failure)
+						state.tunnelBlockedCharacter = character
+						logger.warn("Tunnel Bear route stopped at " .. report.Stage,report.Failure)
+						v127()
+						return
+					end
+					logger.log("Killing Tunnel Bear")
 					local now = os.clock()
 					local v131 = nil
 					local v132 = nil
@@ -64285,7 +64351,7 @@ threads:Add("antistuck", function()
 	local position2 = nil
 
 	while task.wait(60) do
-		if not cfg.autofarm.enabled or not (not state.stop and not not (distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9) and not getFieldAt(getRootPart().Position) and (not cfg.combat.killcrab or not not (distanceTo(Vector3.new(-258, 106, 483)) > 30)) and (not cfg.combat.killcommando or not not (distanceTo(Vector3.new(530, 68, 160)) > 50)) and (not cfg.toys.windshrine and not cfg.combat.donatevials and not cfg.autoquest.windshrine or not not (distanceTo(workspace.NPCs["Wind Shrine"].Platform.Position) > 15)) and (not cfg.toys.enabled or not gameGui.MinigameLayer.Visible) and (not cfg.combat.commandohelp or not not (distanceTo(Vector3.new(470, 49, 165)) > 15))) then
+		if not state.hive or not cfg.autofarm.enabled or not (not state.stop and not not (distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9) and not getFieldAt(getRootPart().Position) and (not cfg.combat.killcrab or not not (distanceTo(Vector3.new(-258, 106, 483)) > 30)) and (not cfg.combat.killcommando or not not (distanceTo(Vector3.new(530, 68, 160)) > 50)) and (not cfg.toys.windshrine and not cfg.combat.donatevials and not cfg.autoquest.windshrine or not not (distanceTo(workspace.NPCs["Wind Shrine"].Platform.Position) > 15)) and (not cfg.toys.enabled or not gameGui.MinigameLayer.Visible) and (not cfg.combat.commandohelp or not not (distanceTo(Vector3.new(470, 49, 165)) > 15))) then
 			position2 = nil
 		elseif not position2 or not (distanceTo(position2) < 8) then
 			position2 = getRootPart().Position
