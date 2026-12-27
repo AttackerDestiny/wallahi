@@ -1846,7 +1846,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-10", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-11", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -44249,9 +44249,24 @@ end)()
 		local ref = platform:FindFirstChild("PlayerRef")
 		if claimedHive() or hive.Owner.Value or (ref and ref.Value) or hive.Platform.Value ~= platform then return end
 		assert(prompt == "Claim Hive", "Native claim prompt unavailable")
-		local receipt = {Hive=hive.Name, State="sent", SentAt=os.clock()}
+		-- ButtonEffect reads platform.Hive.Value.HiveID. Require both bindings
+		-- immediately before dispatch and distinguish a call from its return.
+		local binding = platform:FindFirstChild("Hive")
+		local hiveID = hive:FindFirstChild("HiveID")
+		if not binding or binding.Value ~= hive or not hiveID or not hiveID.Value then return end
+		local receipt = {
+			Hive=hive.Name, HiveID=hiveID.Value, Platform=platform.Name,
+			State="dispatching", DispatchReturned=false, StartedAt=os.clock(),
+		}
 		getgenv().WallahiHiveClaim = receipt
-		secureCall(gameApi.Hives, localPlayer, platform)
+		local ok, why = pcall(secureCall, gameApi.Hives, localPlayer, platform)
+		if not ok then
+			receipt.State = "dispatch-error"
+			error(why, 0)
+		end
+		receipt.DispatchReturned = true
+		receipt.ReturnedAt = os.clock()
+		receipt.State = "awaiting-ownership"
 		while cfg and not claimedHive() do
 			if localPlayer.Character ~= character then
 				receipt.State = "interrupted"
@@ -44263,7 +44278,14 @@ end)()
 			end
 			RunService.Heartbeat:Wait()
 		end
-		if claimedHive() == hive then receipt.State = "verified" end
+		if claimedHive() == hive then
+			receipt.State = "verified"
+			receipt.VerifiedAt = os.clock()
+		elseif claimedHive() then
+			receipt.State = "other-hive"
+		else
+			receipt.State = "interrupted"
+		end
 	end
 
 	claimHive = function()
