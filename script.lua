@@ -1142,7 +1142,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-6", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-7", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -58456,7 +58456,7 @@ do
 					local now = os.clock()
 					local v131 = nil
 					local v132 = nil
-					local v133 = nil
+					local v133 = 0
 
 					while not v131 and os.clock() - now < 2 do
 						if not RunService.Heartbeat:Wait() then
@@ -58492,7 +58492,7 @@ do
 					while not (not v131.Parent or getHumanoid().Health == 0 or not (os.clock() - now < 150)) do
 						if RunService.Heartbeat:Wait() then
 							local ok, result = pcall(function()
-								if not v133 or v133 == 8 then
+								if v133 == 0 or v133 == 8 then
 									walkTo(vector2, true, 8)
 									v133 = 0
 								elseif v133 == 1 then
@@ -58522,10 +58522,15 @@ do
 								logger.warn(result)
 							end
 
-							while not (not v131.Parent or not (distanceTo(v132.Position, true) > 25)) do
+							while v131.Parent and v132.Parent and getHumanoid().Health > 0 and not state.stop and os.clock()-now < 150 and distanceTo(v132.Position, true) > 25 do
 								RunService.Heartbeat:Wait()
 							end
 
+							if not ok or getHumanoid().Health <= 0 or state.stop then
+								state.stopcollectionBusy = nil
+								report.Stage = "interrupted"
+								return
+							end
 							v133 += 1
 							if v131.Parent then
 								continue
