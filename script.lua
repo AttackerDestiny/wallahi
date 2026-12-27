@@ -1142,7 +1142,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-5", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-6", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -7129,7 +7129,10 @@ local atlasGraph
 local function findPath(...)
 if not atlasGraph then
 assert(type(pathNodes)=="table"and type(pathLinks)=="table","Native walking graph is not ready")
-atlasGraph=createAtlasGraph(pathNodes,pathLinks,cfg,atlasClosedWalkingGates,function()
+-- Put the ramp waypoint on the slope rather than against the cave's vertical lip.
+local walkingNodes=table.clone(pathNodes)
+walkingNodes[2850]=Vector3.new(-215,14,343)
+atlasGraph=createAtlasGraph(walkingNodes,pathLinks,cfg,atlasClosedWalkingGates,function()
 local s=gameApi:Cache();local h=getHumanoid();return{glider=secureCall(gameApi.ItemPackages.PlayerHasEquipped,{Category="Parachute",Type="Glider",Amount=1},s)==true,jumpHeight=h.UseJumpPower==false and h.JumpHeight or h.JumpPower*h.JumpPower/(2*workspace.Gravity),walkSpeed=h.WalkSpeed,maxSlope=h.MaxSlopeAngle,gravity=workspace.Gravity}
 end)
 end
@@ -7662,6 +7665,16 @@ end)()
         if typeof(to)~="Vector3"then
             logger.warn("No path found",stepLabel)
             error("return",0)
+        end
+        local start=getRootPart().Position
+        if start.Z>318 and start.Z<348 and start.Y<16 and start.X>=-222 and start.X<=0 and (to-start).Magnitude>55 then
+            local exit=Vector3.new(math.max(start.X,-210),4,311)
+            local h=getHumanoid()
+            h:MoveTo(exit)
+            local reached=h.MoveToFinished:Wait()
+            if not reached or state.stop or not cfg or h.Health<=0 or (getRootPart().Position-exit).Magnitude>5 then
+                error("Hive lane exit blocked",0)
+            end
         end
         local waiting=nativeAtlasRouteWait
         if waiting and waiting.Target==to and waiting.Cannon==cfg.vars.cannon and waiting.Jumps==cfg.vars.jumpshortcuts
@@ -58427,7 +58440,8 @@ do
 							segment("roof",Vector3.new(272,82,-45),true)
 							segment("shaft",Vector3.new(284,5,-45),true)
 						end
-						segment("corridor",Vector3.new(403,5,-37),false)
+						segment("side lane",Vector3.new(299,6,-58),false)
+						segment("corridor",Vector3.new(403,6,-58),false)
 						report.Stage = "inside"
 					end
 					local arrived, failure = pcall(enter)
@@ -58567,7 +58581,7 @@ do
 				end
 			end
 
-			if not (not combat.killcrab or bees ~= 35) then
+			if state.crabBlockedCharacter ~= localPlayer.Character and not (not combat.killcrab or bees ~= 35) then
 				local ok = not toyUse.time.crab
 
 				if not ok then
@@ -58582,11 +58596,15 @@ do
 						end
 					end
 
-					logger.log("Killing Coconut Crab")
 					setField("Coconut Field")
-
 					do
-						goToField()
+						local ok,reason=pcall(goToField)
+						if not ok then
+							state.crabBlockedCharacter=localPlayer.Character
+							logger.warn("Coconut Field route unavailable",reason)
+							return
+						end
+						logger.log("Killing Coconut Crab")
 						local now, v131, v132 = os.clock()
 						state.coconuts = 0
 
