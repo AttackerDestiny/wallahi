@@ -68147,7 +68147,6 @@ Are you sure you want to enable it?]])
 									tracked.tokenlink = {}
 									tracked.tokens = {}
 								end
-							end
 						end)
 
 						if not n then
