@@ -698,6 +698,710 @@ local cfg = {
 	},
 }
 
+local wallahiBaseSelections = {}
+-- NewTest base preferences, decoded privately on each clean launch.
+do
+ local base = HttpService:JSONDecode([==[
+{
+  "hive": {
+    "beetypes": false,
+    "bee": false,
+    "mutas3": false,
+    "stoprjgifted": false,
+    "amount": 50,
+    "rjbeetypes": false,
+    "feedtype": "Bitterberry",
+    "neonberry": false,
+    "rjrarity": false
+  },
+  "misc": {
+    "mobiletoggle": false,
+    "console": true,
+    "bqbuyconf": false,
+    "followfieldblacklist": false,
+    "autorejoin2": false,
+    "follow": false,
+    "rolldouble": false,
+    "anonymous": true,
+    "bqbuy": false,
+    "bqdel2": false,
+    "realpot": false,
+    "farmmultiplefields": false,
+    "dapperslots": 5,
+    "custompatterns": {
+      "altpinsift": [
+        -30,
+        -44,
+        0,
+        0,
+        "7.7W",
+        "1.3S",
+        "9E",
+        "11.8N",
+        "1.3W",
+        "7.9S",
+        "5W",
+        "1.3S",
+        "5E",
+        "1.3S"
+      ]
+    },
+    "bqdelconf": false
+  },
+  "ant": {
+    "enabled": false,
+    "antpass": false
+  },
+  "dispensers": {
+    "coconut": false,
+    "blueberry": false,
+    "royaljelly": false,
+    "treat": false,
+    "honey": false,
+    "robopass": false,
+    "glue": true,
+    "strawberry": false,
+    "antpass": true
+  },
+  "autoquest": {
+    "planters": false,
+    "feedbees": true,
+    "windshrine": true,
+    "rileybee": false,
+    "ragetokens": true,
+    "gummybear": false,
+    "buckobee": false,
+    "xmas": false,
+    "enabled": true,
+    "memorymatch": true,
+    "onett": false,
+    "beebear": false,
+    "blackbear2": false,
+    "pollen": true,
+    "sciencebear": true,
+    "puffshrooms": true,
+    "oldtool": false,
+    "goomethod": "Gumdrops",
+    "levelbees": true,
+    "sharebeans": true,
+    "pandabear": false,
+    "bestwhitefield": "Sunflower Field",
+    "bestredfield": "Mushroom Field",
+    "bestbluefield": "Blue Flower Field",
+    "goo": false,
+    "tools": true,
+    "brownbear": true,
+    "ants": true,
+    "blackbear": false,
+    "dapperbear": false,
+    "craft": false,
+    "mobs": true,
+    "blooms": true,
+    "rj": true,
+    "honeybee": false,
+    "toys": true,
+    "claim2": {
+      "Science Bear": true,
+      "Honey Bee": true,
+      "Riley Bee": true,
+      "Black Bear": true,
+      "Onett": true,
+      "Dapper Bear": true,
+      "Brown Bear": true,
+      "Bucko Bee": true,
+      "Mother Bear": true,
+      "Polar Bear": true,
+      "Panda Bear": true,
+      "Spirit Bear": true
+    },
+    "allowedplanters": false,
+    "treats": true,
+    "dupedtokens": true,
+    "stickbug": false,
+    "motherbear": true,
+    "spiritbear": true,
+    "rjbl": false,
+    "polarbear": true
+  },
+  "face": {
+    "balloons": false,
+    "blooms": false,
+    "bubbles": false,
+    "refresh": false,
+    "shiftlock": false,
+    "gballoons": false,
+    "gbubbles": false,
+    "fires": false,
+    "sldirection": "South",
+    "center": true,
+    "method": "BodyGyro"
+  },
+  "convert": {
+    "standInPreciseAt": 75,
+    "convertHiveBalloon": true,
+    "coconut": false,
+    "convertHoneyAt": 100,
+    "coconutAt": 85,
+    "convertHoney": true,
+    "resetWhenConverting": false,
+    "convert6xBubbleBloat": false,
+    "festivegift": true,
+    "autoHoneyMask": false,
+    "alwaysConvertBalloon": false,
+    "timeToWait": 15,
+    "instantType": {
+      "Whirligig": true,
+      "Micro Converter": true
+    },
+    "defaultMask": "Diamond Mask",
+    "standInPrecise": true,
+    "useEnzymesBalloon": false,
+    "convertField": false,
+    "convertHiveBalloonAt": 45,
+    "waitBeforeConverting": false,
+    "instantToggle": true
+  },
+  "boosters": {
+    "min": 1,
+    "wanted": 1,
+    "required": false,
+    "enabled2": true,
+    "allowed": {
+      "Blue Field Booster": true,
+      "Field Booster": true,
+      "Red Field Booster": true
+    },
+    "fieldsblacklist": {
+      "Bamboo Field": true,
+      "Pumpkin Patch": true,
+      "Sunflower Field": true,
+      "Mushroom Field": true,
+      "Dandelion Field": true,
+      "Blue Flower Field": true,
+      "Pineapple Patch": true,
+      "Spider Field": true,
+      "Cactus Field": true,
+      "Strawberry Field": true,
+      "Rose Field": true,
+      "Stump Field": true,
+      "Mountain Top Field": true,
+      "Clover Field": true,
+      "Pine Tree Forest": true,
+      "Coconut Field": true,
+      "Pepper Patch": true
+    }
+  },
+  "vars": {
+    "movement": "Walk",
+    "cannon": true,
+    "jumpshortcuts": true
+  },
+  "sprouts": {
+    "enabled": true,
+    "plant": false,
+    "plantday": false,
+    "collect": true,
+    "amount": false,
+    "fieldsblacklist": {
+      "Stump Field": true
+    },
+    "rarity3": false,
+    "left": 0,
+    "plantnight": false
+  },
+  "stickbug": {
+    "enabled": false,
+    "loot": false,
+    "totem": true,
+    "maintain": false,
+    "circle": true,
+    "tickets": false,
+    "spawn": false
+  },
+  "amulet": {
+    "ant": false,
+    "rbc3": false,
+    "kb3": false,
+    "rbc4": false,
+    "ant4": false,
+    "sb3": false,
+    "kb2": false,
+    "star3": false,
+    "sb4": false,
+    "rbc2": false,
+    "snail4": false,
+    "rbc": false,
+    "sb": false,
+    "sb2": false,
+    "kb4": false,
+    "snail": false,
+    "ant2": false,
+    "moon4": false,
+    "ant3": false,
+    "snail2": false,
+    "star4": false,
+    "kb": false,
+    "snail3": false
+  },
+  "memorymatch": {
+    "night": false,
+    "basic": false,
+    "mega": true,
+    "extreme": true,
+    "blacklist": false
+  },
+  "rbc": {
+    "passcooldown": 0,
+    "rerollmin": 10,
+    "upgrades": false,
+    "mask": false,
+    "rerollquests": false,
+    "redtool": "Dark Scythe",
+    "bluemask": "Diamond Mask",
+    "cogconvert": false,
+    "cogupgrades": true,
+    "rerollupgrades": false,
+    "enabled": false,
+    "buypass": false,
+    "whitemask": "Gummy Mask",
+    "trackmobs": false,
+    "preset": "Blue",
+    "disableroundend": false,
+    "maskround": 5,
+    "homepage": false,
+    "stoproundend": false,
+    "whitetool": "Gummyballer",
+    "highestcogmax": 9,
+    "maxround": 15,
+    "goomethod": "Gumdrops",
+    "precise": false,
+    "rerollbees": false,
+    "bestwhitefield": "Sunflower Field",
+    "rerollupgmax": 2,
+    "bestbluefield": "Blue Flower Field",
+    "buydrives": {
+      "Glitched": true,
+      "Red": true,
+      "Blue": true,
+      "White": true
+    },
+    "rerollbeesmax": 2,
+    "tool": false,
+    "goldcogmowers": true,
+    "homepagemin": 1,
+    "precisemin": 5,
+    "upgradesenabled": false,
+    "toolround": 4,
+    "materialsenabled": false,
+    "materials": false,
+    "bestredfield": "Mushroom Field",
+    "highestcog": false,
+    "redmask": "Demon Mask",
+    "usedrives": {
+      "Glitched": true,
+      "Red": true,
+      "Blue": true,
+      "White": true
+    },
+    "bluetool": "Tide Popper"
+  },
+  "beesmas": {
+    "candles": false,
+    "snowmachine": false,
+    "gummybeacon3": false,
+    "beesmasfeast": false,
+    "snowflake": false,
+    "stockings": false,
+    "coolbreeze": false,
+    "snowbear": false,
+    "honeymaskforwreath": false,
+    "wintermm": false,
+    "partyspawn": false,
+    "samovar": false,
+    "gummybeacon": false,
+    "partymobsbl2": false,
+    "gingerbreadhouse": false,
+    "snowflakeAt": 95,
+    "roboparty": false,
+    "onettlidart": false,
+    "gummybeacon2": false
+  },
+  "detected": [],
+  "antilag": {
+    "dupedtokens": true,
+    "precise": true,
+    "stations": true,
+    "flowers": false,
+    "norender": false,
+    "bssui": false,
+    "balloons": true,
+    "tokens": false,
+    "main": true,
+    "textures": true,
+    "bees": true,
+    "decorations": true,
+    "particles": true,
+    "players": false
+  },
+  "toys": {
+    "windshrine": false,
+    "conversions": 2,
+    "stickerprinter": false,
+    "stackselect": false,
+    "hiddenstickers": false,
+    "sproutsummoner": true,
+    "meteor": true,
+    "enabled": true,
+    "farmwinds": false,
+    "discardselect": false,
+    "stickerstacker": false,
+    "intwhitelist": false,
+    "wealthclock": true,
+    "prog": false,
+    "route": false,
+    "shrineamount": 1,
+    "interrupt": true,
+    "stackmethod": "Tickets",
+    "materials2": false,
+    "printereggs": false,
+    "discardstickers": false,
+    "windsblacklist": false,
+    "materials": false,
+    "nectarcondenser": false,
+    "honeystorm": false,
+    "nectars": false,
+    "progblender": true,
+    "shrineitem": ""
+  },
+  "combat": {
+    "mondochicktime": 15,
+    "killmondochick": true,
+    "mondoprep": false,
+    "killkingbeetle": true,
+    "killcrab": false,
+    "babylove": false,
+    "donatevials": false,
+    "wlstingers": false,
+    "killScorpion": true,
+    "killtunnelbear": true,
+    "craboil": false,
+    "giftedvicious": false,
+    "killWerewolf": false,
+    "snail": false,
+    "windymax": 12,
+    "viciousmin": 1,
+    "killMantis": true,
+    "demonmask": false,
+    "lootmondo": false,
+    "killRhinoBeetle": false,
+    "killSpider": true,
+    "windymin": 1,
+    "killcommando": false,
+    "viciousmax": 12,
+    "stingers": false,
+    "starsaw": false,
+    "killwindy": true,
+    "mondopreptime": 20,
+    "avoidmobs": true,
+    "killLadybug": false,
+    "killvicious": true,
+    "killAphid": true,
+    "crabmethod": "Walk",
+    "dmwhitelist": false,
+    "commandomethod": "Walk",
+    "commandohelp": false,
+    "commandoshell": true,
+    "wlstarsaw": false
+  },
+  "planters": {
+    "enabled": true,
+    "method": "Nectar",
+    "cycles": {
+      "cycle2": {
+        "planter2": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "planter1": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestaftertime": false,
+        "timetoharvest": 2
+      },
+      "cycle4": {
+        "planter2": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "planter1": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestaftertime": false,
+        "timetoharvest": 2
+      },
+      "cycle1": {
+        "planter2": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "planter1": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestaftertime": false,
+        "timetoharvest": 2
+      },
+      "started": false,
+      "lastcycle": false,
+      "cycle3": {
+        "planter2": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "planter1": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestaftertime": false,
+        "timetoharvest": 2
+      },
+      "cycle5": {
+        "planter2": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "planter1": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestat": 100,
+        "ignoresmoking": false,
+        "harvestatpercentage": true,
+        "planter3": {
+          "planter": "None",
+          "field": "Dandelion Field"
+        },
+        "harvestaftertime": false,
+        "timetoharvest": 2
+      }
+    },
+    "rewards": {
+      "enabled": true,
+      "swirledwax": false,
+      "causticwaxp": {
+        "Tacky Planter": true,
+        "Candy Planter": true,
+        "Blue Clay Planter": true,
+        "Red Clay Planter": true,
+        "Plastic Planter": true
+      },
+      "smoothie": false,
+      "causticwax": true,
+      "swirledwaxp": false
+    },
+    "manual": {
+      "farmfield": false,
+      "planter3": {
+        "harvestatpercentage": true,
+        "plant": false,
+        "ignoresmoking": false,
+        "lastfield": false,
+        "field2": "None",
+        "field1": "Dandelion Field",
+        "harvest": false,
+        "harvestat": 100,
+        "planter": "Plastic Planter",
+        "field4": "None",
+        "field3": "None",
+        "harvestaftertime": false,
+        "timetoharvest": 4
+      },
+      "planter2": {
+        "harvestatpercentage": true,
+        "plant": false,
+        "ignoresmoking": false,
+        "lastfield": false,
+        "field2": "None",
+        "field1": "Dandelion Field",
+        "harvest": false,
+        "harvestat": 100,
+        "planter": "Plastic Planter",
+        "field4": "None",
+        "field3": "None",
+        "harvestaftertime": false,
+        "timetoharvest": 4
+      },
+      "planter1": {
+        "harvestatpercentage": true,
+        "plant": false,
+        "ignoresmoking": false,
+        "lastfield": false,
+        "field2": "None",
+        "field1": "Dandelion Field",
+        "harvest": false,
+        "harvestat": 100,
+        "planter": "Plastic Planter",
+        "field4": "None",
+        "field3": "None",
+        "harvestaftertime": false,
+        "timetoharvest": 4
+      }
+    },
+    "nectar": {
+      "satisfying": true,
+      "ignoresmoking": false,
+      "invigoratinglastfield": "Cactus Field",
+      "motivating": true,
+      "motivatingp": 2,
+      "refreshing": true,
+      "invigorating": true,
+      "comforting": true,
+      "harvestat": 100,
+      "invigoratingmin2": 10,
+      "satisfyinglastfield": "Sunflower Field",
+      "comfortinglastfield": "Pine Tree Forest",
+      "harvestaftertime": true,
+      "timetoharvest": 2,
+      "farmfield": false,
+      "comfortingp": 1,
+      "blacklistedfields": false,
+      "ignorefielddeg": true,
+      "satisfyingmin2": 18,
+      "preset": "Blue",
+      "motivatingmin2": 18,
+      "invigoratingp": 5,
+      "harvestatpercentage": false,
+      "refreshinglastfield": "",
+      "satisfyingp": 3,
+      "refreshingmin2": 15,
+      "motivatinglastfield": "Spider Field",
+      "refreshingp": 4,
+      "comfortingmin2": 18,
+      "allowedplanters": {
+        "Tacky Planter": true,
+        "Candy Planter": true,
+        "Blue Clay Planter": true,
+        "Red Clay Planter": true,
+        "Plastic Planter": true,
+        "Pesticide Planter": true
+      }
+    }
+  },
+  "webhook": [],
+  "autofarm": {
+    "patternblacklist": false,
+    "autoxflame": false,
+    "farmshowers": false,
+    "badgebl": false,
+    "sprinklerpos": "Center",
+    "farmbadges": false,
+    "guidingfieldblacklist": false,
+    "enabled": true,
+    "autosprinkler": true,
+    "farmcoconuts": false,
+    "farmprecisemark": true,
+    "farmblooms": true,
+    "patternstart": "Center",
+    "scorchingscore": 0,
+    "farmfireflies": true,
+    "badgep": "Lowest Pollen Needed",
+    "autopopstar": true,
+    "badgesclaim": true,
+    "farmprecise": true,
+    "farmtriangulate": false,
+    "autoscorchingstar": true,
+    "farmdupedtokens": false,
+    "pattern": "CornerXSnake",
+    "dupedtokens": false,
+    "prioritytokens": false,
+    "farmpetals": true,
+    "farmfuzzbombs": false,
+    "farmcombococonuts": true,
+    "smileytime": 4,
+    "farmbubbles": false,
+    "autogummystar": true,
+    "combofield": false,
+    "ignorehoneytokens": true,
+    "field3": "None",
+    "farmballoons2": false,
+    "farmfires": false,
+    "farmposition": false,
+    "farmmarks": false,
+    "farmpuppyball": false,
+    "farmleaves": false,
+    "fieldinterval": 10,
+    "field2": "None",
+    "farmmeteorshowers": true,
+    "farmclouds": false,
+    "field1": "Pine Tree Forest",
+    "trackprecise": true,
+    "autoguidingstar": false,
+    "comboamount": 0,
+    "farmposenabled": false,
+    "patternenabled": false,
+    "autodig": true,
+    "precisemin": 30
+  },
+  "puffshrooms": {
+    "enabled": true,
+    "blacklistedfields": false,
+    "max": 15,
+    "highlvlpriority": true,
+    "min": 1,
+    "mintime": 30,
+    "rarity": "Common",
+    "maintain": true,
+    "priorityfields": false
+  }
+}
+]==])
+ local function overlay(target, source)
+  for key, value in pairs(source) do
+   if type(value) == "table" then
+    if type(target[key]) ~= "table" then
+     target[key] = {}
+     -- Native false placeholders accept a whole saved selection, including new keys.
+     wallahiBaseSelections[target[key]] = true
+    end
+    overlay(target[key], value)
+   else
+    target[key] = value
+   end
+  end
+ end
+ overlay(cfg, base)
+end
+
 local function wallahiSanitizePreferences()
  cfg.vars.movement="Walk"
  for _,key in ipairs({"walkspeedenabled","walkspeed","walkspeed2","walkdynamic","tweenspeed"})do cfg.vars[key]=nil end
@@ -1142,7 +1846,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-9", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-10", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -1280,7 +1984,7 @@ local mergeTable
 
 mergeTable = function(target, source)
 	for k, value in pairs(target) do
-		if type(value) ~= "table" or type(source[k]) ~= "table" then
+		if type(value) ~= "table" or type(source[k]) ~= "table" or wallahiBaseSelections[value] then
 			if source[k] ~= nil then
 				target[k] = source[k]
 			end
