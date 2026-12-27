@@ -13,7 +13,10 @@ local hive={Name="Hive6",Platform={Value=platform},Owner={},patharrow={Base={Pos
 local workspace={Honeycombs={FindFirstChild=function()return hive end}}
 local Enum={Material={Air=0}}
 local function getHumanoid()return {FloorMaterial=1}end
-local env={}
+local env={WallahiStartup={}}
+local Vector3={new=function()return {}end}
+local other={Name="Hive5",Platform={Value={}},Owner={},patharrow={Base={Position={X=1,Z=2}}}}
+local function goTo()other.Owner.Value={};error("lost route to taken hive")end
 local function getgenv()return env end
 local game={ReplicatedStorage={Activatables={Hives={}}}}
 local function require()return {Search=function()return platform end,ButtonText=function()return "Claim Hive"end}end
@@ -27,7 +30,13 @@ claimHive()
 assert(calls==1 and ticks==300 and env.WallahiHiveClaim.State=="verified")
 claimHive()
 assert(calls==1)
-print("PASS delayed ownership and existing hive")
+player.Honeycomb.Value=nil
+calls,ticks=0,0
+_G.hive=5
+workspace.Honeycombs.FindFirstChild=function(_,name)if name=="Hive5" then return other end return hive end
+claimHive()
+assert(other.Owner.Value and calls==1 and env.WallahiHiveClaim.Hive=="Hive6")
+print("PASS delayed ownership, existing hive, concurrent claim during failed travel")
 """
 with tempfile.TemporaryDirectory() as d:
  p=Path(d)/"test.luau"

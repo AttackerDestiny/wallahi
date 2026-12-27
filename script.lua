@@ -1142,7 +1142,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-8", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-9", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -43503,7 +43503,15 @@ end)()
 		local target = hive.patharrow.Base.Position
 		local native = require(game.ReplicatedStorage.Activatables.Hives)
 		if secureCall(native.Search, localPlayer) ~= platform then
-			goTo(target, "Hive")
+			-- Reach the open lane before aligning with the pad. Its owner can change during travel.
+			local lane = Vector3.new(target.X, 4, target.Z - 20)
+			local ok, why = pcall(goTo, lane, "Hive approach")
+			if not cfg or claimedHive() or hive.Owner.Value or hive.Platform.Value ~= platform then return end
+			if not ok then
+				if not localPlayer.Character or getHumanoid().Health <= 0 or state.stop then error(why,0) end
+				getgenv().WallahiStartup.BlockedHive = hive.Name
+				return
+			end
 		end
 		if not cfg or claimedHive() or hive.Owner.Value then return end
 		local humanoid = getHumanoid()
@@ -43512,7 +43520,7 @@ end)()
 			humanoid:MoveTo(target)
 			local reached = humanoid.MoveToFinished:Wait()
 			if not reached and secureCall(native.Search, localPlayer) ~= platform then
-				error("Hive platform approach blocked", 0)
+				return
 			end
 		end
 		if not cfg or claimedHive() or hive.Owner.Value then return end
@@ -43535,7 +43543,7 @@ end)()
 		end
 		local prompt = secureCall(native.ButtonText, localPlayer, platform)
 		local ref = platform:FindFirstChild("PlayerRef")
-		if claimedHive() or hive.Owner.Value or (ref and ref.Value) then return end
+		if claimedHive() or hive.Owner.Value or (ref and ref.Value) or hive.Platform.Value ~= platform then return end
 		assert(prompt == "Claim Hive", "Native claim prompt unavailable")
 		local receipt = {Hive=hive.Name, State="sent", SentAt=os.clock()}
 		getgenv().WallahiHiveClaim = receipt
@@ -43559,7 +43567,7 @@ end)()
 			state.bees = 35
 			return
 		end
-		local preferred = tonumber(_G.hive)
+		local preferred = tonumber(_G.hive) or (localPlayer.UserId % 6 + 1)
 		if preferred and not claimedHive() then claimHiveSlot(preferred) end
 		for i = 6, 1, -1 do
 			if not cfg or claimedHive() then break end
