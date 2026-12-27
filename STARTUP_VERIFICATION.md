@@ -7,3 +7,7 @@ Clock correlation sampled os.clock 2973.6839994451 at Unix 1798299121. The prior
 Offline: 8 cooperative scheduler/data-preservation assertions, 10 guarded-loader assertions; full source and loader compile. Guards cover busy/interrupted/existing startup, successful execution, download/compile/runtime errors and incomplete initialization. No retries or cleared Atlas flags.
 
 The live session used the cooperative scheduler before the cooperative-2 diagnostic-only update. The latest guarded loader was tested in isolation; it was not executed over the healthy Atlas session. No fresh restart was performed for this follow-up.
+
+## Visible walk 12 verification
+
+On a clean Altear5 session, the single E press for Hive5 (native ID 3) started at 132.535 and returned at 132.588. The client confirmed ownership at 158.305, 25.770 seconds after dispatch began. The loader and visible UI reached ready and travel to Red Booster started. This verifies one fresh-session claim. The NewTest base, saved preset precedence and mandatory preference checks also passed offline.

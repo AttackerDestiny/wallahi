@@ -6,7 +6,7 @@ Visible Atlas v1.0 build based on the user-supplied source. Original authorship 
 loadstring(game:HttpGet("https://raw.githubusercontent.com/AttackerDestiny/wallahi/main/loader.lua"))()
 ```
 
-Current build: `visible-walk-12`. Native walking/jump/glider controls remain; character movement tweens, speed overrides, collision bypasses, artificial combat platforms and movement-force creation are removed. UI transitions apply immediately; the full native Atlas UI remains. Saved movement preferences cannot restore removed features. Native visible checkbox/slider setters are exported for Feather to verify actual settings. Night Memory Match stays disabled.
+Current build: `visible-walk-13`. Native walking/jump/glider controls remain; character movement tweens, speed overrides, collision bypasses, artificial combat platforms and movement-force creation are removed. UI transitions apply immediately; the full native Atlas UI remains. Saved movement preferences cannot restore removed features. Native visible checkbox/slider setters are exported for Feather to verify actual settings. Night Memory Match stays disabled.
 
 Coconut Crab Walk selects at most one collection action per frame, rechecks existing targets against new warning areas, has its own movement clock, and disengages through normal walking at low health. Live survival has not yet been verified.
 
@@ -23,3 +23,5 @@ Offline verification: Luau compilation, native waypoint-data equivalence, unchan
 Native API calls now use a yieldable Lua function with the original managed identity-5 worker. Identity setup errors and dead workers propagate explicitly; nil argument/return positions are retained. This removes a yielding C-closure boundary without a retry loop. Optional `WallahiStartPaused` is consumed once for controlled lifecycle testing.
 
 Hive claims verify both pad bindings and the visible claim prompt before one native E press with keyboard focus free. `getgenv().WallahiHiveClaim` records the hive name, native HiveID, platform, call start and return, and ownership confirmation. A returned call alone does not confirm ownership.
+
+Visible walk 13 exposes the running window's token tracker to Feather. Glue admission blocks an unresolved Gumdrop receipt. A new entry requires a changed server statue-touch timestamp less than two seconds old, proximity and inventory. Conversion recognizes a grounded owned platform with the native honey prompt before walking or accepting a waypoint timeout. Run `python tools/test_contact.py` for isolated contact and ownership checks.

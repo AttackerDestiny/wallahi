@@ -1846,7 +1846,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-12", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-13", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -8829,34 +8829,26 @@ end)()
 	end
 
 	local confirmGummyContact=(function()
--- Observe real statue contact; a collidable part need not overlap the character.
+-- Local contact can precede the server's acknowledgement of a statue touch.
 return function(H)
  local character=H.character()
- local touchedAt
- local function own(part)
-  return part and part:IsDescendantOf(character)
- end
- local connection=H.model.Touched:Connect(function(part)
-  if own(part)then touchedAt=H.clock()end
- end)
- local ok,ready=pcall(function()
-  H.move();H.jump()
-  local deadline=H.clock()+10
-  while H.clock()<deadline do
-   assert(H.character()==character and H.healthy(),'Gummy approach character changed')
-   if H.model.CanTouch then
-    for _,part in ipairs(H.model:GetTouchingParts())do
-     if own(part)then touchedAt=H.clock();break end
-    end
-    if touchedAt and H.clock()-touchedAt<1 then return true end
+ H.move()
+ H.jump()
+ local deadline=H.clock()+35
+ while H.clock()<deadline do
+  local stats=H.stats()
+  assert(H.character()==character and H.healthy(),'Gummy approach character changed')
+  if not H.near() then return end
+  local touch=stats.Transient and stats.Transient.GummyBeeTouchTime
+  if type(touch)=="number" and touch>H.baseline then
+   local age=H.serverTime()-touch
+   local stock=stats.Eggs and stats.Eggs.Gumdrops
+   if age>=0 and age<2 and type(stock)=="number" and stock>=1 then
+    return touch,stock
    end
-   H.wait()
   end
-  return false
- end)
- connection:Disconnect()
- if not ok then error(ready,0)end
- return ready
+  H.wait()
+ end
 end
 
 end)()
@@ -8865,6 +8857,9 @@ end)()
             local env=(getgenv and getgenv())or _G
             assert(not env.AtlasGummyEntryReceipt or env.AtlasGummyEntryReceipt.State=="verified","Earlier Gumdrop entry is unresolved")
             local model=workspace.Toys["Gummy Bee Claimer"].GummyModel
+            local initial=gameApi:Cache()
+            local baseline=initial.Transient and initial.Transient.GummyBeeTouchTime or 0
+            if type(baseline)~="number" or not initial.Eggs or (initial.Eggs.Gumdrops or 0)<1 then error("return",0)end
             local portalFloorParams=RaycastParams.new()
             portalFloorParams.FilterType=Enum.RaycastFilterType.Include
             portalFloorParams.RespectCanCollide=true
@@ -8873,18 +8868,18 @@ end)()
             assert(portalFloor and portalFloor.Normal.Y>.65,"Gummy portal supporting floor unavailable")
             goTo(portalFloor.Position+Vector3.new(0,3,0),"Gummy Bee portal")
             waitForLanding()
-            local ready=confirmGummyContact({model=model,character=function()return localPlayer.Character end,
-                healthy=function()return getHumanoid().Health>0 end,clock=os.clock,
+            local touch,before=confirmGummyContact({baseline=baseline,character=function()return localPlayer.Character end,
+                healthy=function()return cfg and getHumanoid().Health>0 end,clock=os.clock,
+                near=function()return distanceTo(model.Position)<25 end,
+                stats=function()return gameApi:Cache()end,serverTime=function()return workspace:GetServerTimeNow()end,
                 move=function()getHumanoid():MoveTo(model.Position)end,jump=disableJumpRequests,
                 wait=function()RunService.Heartbeat:Wait()end})
-            local now
-            if not ready then logger.warn("Gummy statue contact not confirmed; no Gumdrop used");error("return",0)end
-            local before=gameApi:Cache({"Eggs","Gumdrops"})
-            if type(before)~="number"or before<1 then error("return",0)end
-            local receipt={Owner=localPlayer.UserId,Job=game.JobId,Before=before,State="sent",At=os.time()}
+            if not touch then logger.warn("Gummy server contact not confirmed; no Gumdrop used");error("return",0)end
+            assert(not env.AtlasGummyEntryReceipt or env.AtlasGummyEntryReceipt.State=="verified","Earlier Gumdrop entry is unresolved")
+            local receipt={Owner=localPlayer.UserId,Job=game.JobId,Before=before,State="sent",At=os.time(),TouchTime=touch}
             env.AtlasGummyEntryReceipt=receipt
-            inventory:Use("Gumdrops")
-            now=os.clock()
+            gameApi:Event("PlayerActivesCommand",{Name="Gumdrops"})
+            local now=os.clock()
             while os.clock()-now<15 do
                 if distanceTo(target)<500 and gameApi:Cache({"Eggs","Gumdrops"})==before-1 then
                     receipt.State="verified";break
@@ -43269,6 +43264,12 @@ end)()
 		end
 	end
 
+	-- Return the current window's farming tracker without touching Atlas settings.
+	wallahiVisibleControls.TokenBridge = function()
+		if cfg and tracked and tokenFilter and getgenv().WallahiVisibleControls == wallahiVisibleControls then
+			return tokenFilter, tracked
+		end
+	end
 	tokenFilter = {
 		ignored = {
 			AquaWave = true,
@@ -55673,7 +55674,11 @@ end)()
             text=function(toy)return secureCall(gameApi.ToysText,localPlayer,toy)end,
             route=function(name,toy)
                 -- The lair is a portal journey, admitted by its own native handler.
-                if name=="Glue Dispenser"then return true end
+                if name=="Glue Dispenser"then
+                    local receipt=getgenv().AtlasGummyEntryReceipt
+                    if receipt and receipt.State~="verified"then return false,"Earlier Gumdrop entry is unresolved"end
+                    return true
+                end
                 local platform=toy:FindFirstChild("Platform")
                 if not platform then return false end
                 if distanceTo(platform.Position)<=12 then return true end
@@ -57531,6 +57536,19 @@ end)()({env=getgenv(),owner=localPlayer.UserId,job=game.JobId,clock=os.clock,
  search=function()return secureCall(require(game.ReplicatedStorage.Activatables.Hives).Search,localPlayer)end,
  fire=function(platform)secureCall(gameApi.Hives,localPlayer,platform)end})
 
+local function atOwnedConversionPad()
+ local hive=localPlayer.Honeycomb.Value
+ if not hive or hive.Owner.Value~=localPlayer then return false end
+ local platform=hive.Platform.Value
+ if not platform or not platform.PlayerRef or platform.PlayerRef.Value~=localPlayer then return false end
+ local native=require(game.ReplicatedStorage.Activatables.Hives)
+ if secureCall(native.Search,localPlayer)~=platform then return false end
+ local text,_,disabled=secureCall(native.ButtonText,localPlayer,platform)
+ return not disabled and (text=="Make Honey" or text=="Stop Making Honey")
+  and getHumanoid().FloorMaterial~=Enum.Material.Air and localPlayer.Honeycomb.Value==hive
+  and hive.Owner.Value==localPlayer and platform.PlayerRef.Value==localPlayer
+end
+
 convertHoney = function()
 			local ok = not cfg.convert.convertHiveBalloon or not getHiveBalloon()
 
@@ -57559,13 +57577,10 @@ convertHoney = function()
 						pickBoostedField(nil, true)
 					end
 
-					if distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9 then
-						goTo(localPlayer.SpawnPos.Value.Position + Vector3.new(0, 0, false and 8 or 0), "Hive")
-
-						if not (true or not (distanceTo(localPlayer.SpawnPos.Value.Position, true) > 9)) then
-							getHumanoid():MoveTo(localPlayer.SpawnPos.Value.Position + Vector3.new(0, 0, 8))
-							task.wait(0.5)
-						end
+					if not atOwnedConversionPad() and distanceTo(localPlayer.SpawnPos.Value.Position,true)>9 then
+						local reached,why=pcall(goTo,localPlayer.SpawnPos.Value.Position,"Hive")
+						if not reached and (not string.find(tostring(why),"timed out",1,true)
+							or not cfg or state.stop or not atOwnedConversionPad()) then error(why,0) end
 					end
 
 					if not (not cfg.convert.convertHiveBalloon or not cfg.convert.useEnzymesBalloon or not getHiveBalloon()) then
