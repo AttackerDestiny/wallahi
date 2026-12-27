@@ -68117,6 +68117,7 @@ Are you sure you want to enable it?]])
 						local n, p = pcall(function()
 							local u = require(ReplicatedStorage.CollectiblesAnimator)
 
+							if type(u.Spawn)~="function" then error("CollectiblesAnimator Spawn unavailable") end
 							if not isfunctionhooked(u.Spawn) then
 								local P
 
@@ -68127,20 +68128,18 @@ Are you sure you want to enable it?]])
 										tokenFilter.TokenSpawn(...)
 									end
 								end)
+								tokenFilter.list[P] = true
+							end
 
-								hookfunction(u.AnimateCollect, function()
-								end)
-
-								hookfunction(u.Destroy, function()
-								end)
-
-								hookfunction(u.Update, function()
-								end)
-
-								tokenFilter.list[u.AnimateCollect] = true
-								tokenFilter.list[u.Destroy] = true
-								tokenFilter.list[u.Update] = true
-								tokenFilter.list[u.Spawn] = true
+							-- Atlas versions differ in optional renderer methods. Suppress each
+							-- available method and only index real function keys in the registry.
+							for _,name in ipairs({"AnimateCollect","Destroy","Update"}) do
+								local target=u[name]
+								if type(target)=="function" and not isfunctionhooked(target) then
+									local previous=hookfunction(target, function() end)
+									tokenFilter.list[previous or target]=true
+								end
+							end
 								local P = workspace:FindFirstChild("Collectibles")
 
 								if P then
