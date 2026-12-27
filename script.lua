@@ -1142,7 +1142,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-7", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-8", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -58375,7 +58375,7 @@ do
 				end
 			end
 
-			if state.tunnelBlockedCharacter ~= localPlayer.Character and not (not combat.killtunnelbear or not (not not (bees >= 15) and (not combat.babylove or buffs.BabyLove))) then
+			if not state.tunnelEncounterFailed and state.tunnelBlockedCharacter ~= localPlayer.Character and not (not combat.killtunnelbear or not (not not (bees >= 15) and (not combat.babylove or buffs.BabyLove))) then
 				local ok3 = not toyUse.time.tunnelbear
 
 				if not ok3 then
@@ -58414,6 +58414,11 @@ do
 								assert(cfg and not state.stop and not state.break1 and localPlayer.Character == character and hum.Health > 0,"Route interrupted")
 								if dt > .5 then hum:MoveTo(target) else elapsed += dt end
 								local offset = getRootPart().Position - target
+								if name=="corridor" and not report.CrossingJump and getRootPart().Position.X>=334 and getRootPart().Position.X<345
+									and hum.FloorMaterial~=Enum.Material.Air then
+									report.CrossingJump=true
+									hum.Jump=true
+								end
 								if hum.FloorMaterial == Enum.Material.Air then
 									departed = true
 									stable = 0
@@ -58448,6 +58453,7 @@ do
 					if not arrived then
 						report.Failure = tostring(failure)
 						state.tunnelBlockedCharacter = character
+						if report.Stage=="corridor" then state.tunnelEncounterFailed=true end
 						logger.warn("Tunnel Bear route stopped at " .. report.Stage,report.Failure)
 						v127()
 						return
@@ -58529,6 +58535,7 @@ do
 							if not ok or getHumanoid().Health <= 0 or state.stop then
 								state.stopcollectionBusy = nil
 								report.Stage = "interrupted"
+								state.tunnelEncounterFailed = true
 								return
 							end
 							v133 += 1
@@ -58547,6 +58554,7 @@ do
 					end
 
 					if getHumanoid().Health == 0 or os.clock() - now >= 150 then
+						state.tunnelEncounterFailed = true
 						toyUse.time.tunnelbear = os.clock()
 						state.stopcollectionBusy = nil
 						v127()
