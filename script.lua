@@ -58392,6 +58392,7 @@ do
 								assert(hum.FloorMaterial ~= Enum.Material.Air, "Takeoff needs ground")
 								hum.Jump = true
 							end
+							local stable = 0
 							local departed = not jump
 							local elapsed = 0
 							hum:MoveTo(target)
@@ -58402,14 +58403,22 @@ do
 								local offset = getRootPart().Position - target
 								if hum.FloorMaterial == Enum.Material.Air then
 									departed = true
+									stable = 0
 								elseif departed and math.abs(offset.Y) <= 3 and Vector3.new(offset.X,0,offset.Z).Magnitude <= 2.5 then
-									return
+									if hum:GetState() == Enum.HumanoidStateType.Running and getRootPart().AssemblyLinearVelocity.Magnitude < 2 then
+										stable += math.min(.1,dt)
+										if stable >= .25 then return end
+									else stable = 0 end
+								else stable = 0
 								end
 							end
 							error("No grounded arrival at " .. name,0)
 						end
 						local pos = getRootPart().Position
-						if not (pos.Y < 13 and pos.X >= 275 and pos.X <= 560 and math.abs(pos.Z+45)<16) then
+						if pos.Y > 78 and pos.Y < 85 and pos.X >= 265 and pos.X < 280 and math.abs(pos.Z+45)<6 then
+							segment("roof",Vector3.new(272,82,-45),false)
+							segment("shaft",Vector3.new(284,5,-45),true)
+						elseif not (pos.Y < 13 and pos.X >= 275 and pos.X <= 560 and math.abs(pos.Z+45)<16) then
 							local launch = Vector3.new(272,68,-56)
 							local power = hum.UseJumpPower and hum.JumpPower or math.sqrt(2*workspace.Gravity*hum.JumpHeight)
 							assert(power*power/(2*workspace.Gravity) >= 14,"Insufficient jump height")
@@ -58418,7 +58427,7 @@ do
 							segment("roof",Vector3.new(272,82,-45),true)
 							segment("shaft",Vector3.new(284,5,-45),true)
 						end
-						segment("corridor",Vector3.new(403,5,-45),false)
+						segment("corridor",Vector3.new(403,5,-37),false)
 						report.Stage = "inside"
 					end
 					local arrived, failure = pcall(enter)
