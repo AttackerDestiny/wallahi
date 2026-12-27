@@ -57536,6 +57536,16 @@ end)()({env=getgenv(),owner=localPlayer.UserId,job=game.JobId,clock=os.clock,
  search=function()return secureCall(require(game.ReplicatedStorage.Activatables.Hives).Search,localPlayer)end,
  fire=function(platform)secureCall(gameApi.Hives,localPlayer,platform)end})
 
+local function ownedHiveApproach()
+ local hive=localPlayer.Honeycomb.Value
+ local arrow=hive and hive.patharrow
+ local base=arrow and arrow:FindFirstChild("Base")
+ if base and base.Position then return base.Position end
+ local platform=hive and hive.Platform and hive.Platform.Value
+ local part=platform and platform:FindFirstChild("Platform")
+ return part and part.Position
+end
+
 local function atOwnedConversionPad()
  local hive=localPlayer.Honeycomb.Value
  if not hive or hive.Owner.Value~=localPlayer then return false end
@@ -57577,10 +57587,10 @@ convertHoney = function()
 						pickBoostedField(nil, true)
 					end
 
-					if not atOwnedConversionPad() and distanceTo(localPlayer.SpawnPos.Value.Position,true)>9 then
-						local reached,why=pcall(goTo,localPlayer.SpawnPos.Value.Position,"Hive")
-						if not reached and (not string.find(tostring(why),"timed out",1,true)
-							or not cfg or state.stop or not atOwnedConversionPad()) then error(why,0) end
+					if not atOwnedConversionPad() then
+						local approach=assert(ownedHiveApproach(),"Owned hive approach unavailable")
+						local reached,why=pcall(goTo,approach,"Hive")
+						if not reached and (not cfg or state.stop or not atOwnedConversionPad()) then error(why,0) end
 					end
 
 					if not (not cfg.convert.convertHiveBalloon or not cfg.convert.useEnzymesBalloon or not getHiveBalloon()) then
