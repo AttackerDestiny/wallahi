@@ -1846,7 +1846,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-15", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-16", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -57519,11 +57519,11 @@ return function(H)
  local watched,inflight
  -- A slow read must not hold farming indefinitely. Late workers only fill
  -- their private result, never dispatch or mutate a newer receipt.
- local function read(prior,post)
+ local function read(prior,post,final)
   if not H.active()or prior~=H.env.WallahiHiveConversionReceipt or inflight and not inflight.done then return nil end
   local request={}
   inflight=request
-  local deadline=H.clock()+60
+  local deadline=H.clock()+(final and 180 or 60)
   H.spawn(function()
    local ok,result=pcall(H.read)
    if ok then request.stats=result end
@@ -57543,9 +57543,9 @@ return function(H)
  local function observe(receipt,phase)
   if not current(receipt)or type(phase)~="string"or phase==""then return end
   if phase~="Idle"then
-   receipt.State="verified";receipt.ObservedPhase=phase;receipt.ObservedAt=H.clock()
+   receipt.State="verified";receipt.ObservedPhase=phase;receipt.ObservedAt=receipt.ObservedAt or H.clock()
   elseif receipt.State=="verified"then
-   receipt.State="complete";receipt.EndedAt=H.clock()
+   receipt.State="complete";receipt.EndedAt=H.clock();receipt.EndReason="idle"
   end
  end
  local function watch(receipt)
@@ -57562,35 +57562,39 @@ return function(H)
   watch(old)
   observe(old,H.phase(old.Hive))
  end
+ local emptyText="To Make Honey, Collect Pollen From Flower Fields"
+ local function emptyPrompt(receipt)
+  if not current(receipt)or not H.empty()then return false end
+  local text,_,disabled=H.prompt(receipt.Platform)
+  return text==emptyText and disabled==true and current(receipt)and H.empty()
+ end
+ local function drained(receipt)
+  -- ProducingHoney can persist until the player steps off the pad.
+  -- Only one fresh read after both local pollen and the owned model clear.
+  if receipt.Drained then return true end
+  if receipt.FinalRequestedAt or inflight and not inflight.done or not H.active()
+   or not emptyPrompt(receipt)or receipt.FinalRequestedAt then return false end
+  receipt.FinalRequestedAt=H.clock()
+  local stats=read(receipt,false,true)
+  if not current(receipt)or not stats or stats.Pollen~=0 or stats.HiveBalloon
+   or not emptyPrompt(receipt)or not H.active()then return false end
+  receipt.FinalToggles=stats.Totals and stats.Totals.NumHoneyToggles
+  receipt.EndReason="drained";receipt.Drained=true
+  receipt.State="complete";receipt.EndedAt=H.clock()
+  return true
+ end
  function api.blocked()
   local receipt=H.env.WallahiHiveConversionReceipt
   if not receipt or receipt.State=="complete"then return inflight~=nil and not inflight.done end
-  if not receipt.Platform and current(receipt)then receipt.Platform=H.facts().platform end
-  if receipt.State=="verified"then
-   if not current(receipt)then return true end
-   watch(receipt)
-   observe(receipt,H.phase(receipt.Hive))
-   return false
-  end
-  if receipt.State~="sent"and receipt.State~="uncertain"then return true end
   if not current(receipt)then return true end
+  if not receipt.Platform then receipt.Platform=H.facts().platform end
+  if receipt.State~="sent"and receipt.State~="uncertain"and receipt.State~="verified"then return true end
   watch(receipt)
   observe(receipt,H.phase(receipt.Hive))
-  if receipt.State=="verified"or receipt.State=="complete"then return false end
-  if not H.empty()and (receipt.Notified or not receipt.ReleasedAt)then return true end
-  local fact=H.facts()
-  if not fact or receipt.Hive~=fact.hive or not current(receipt)then
-   return true
-  end
-  receipt.Platform=receipt.Platform or fact.platform
-  watch(receipt)
-  observe(receipt,H.phase(receipt.Hive))
-  if receipt.State=="verified"or receipt.State=="complete"then return false end
-  if fact.pollen==0 and not fact.balloon and H.prompt(fact.platform)=="To Make Honey, Collect Pollen From Flower Fields"then
-   if not current(receipt)then return true end
-   if receipt.State=="verified"or receipt.State=="complete"then return false end
-   receipt.State="complete";receipt.EndedAt=H.clock();return false
-  end
+  if receipt.State=="complete"then return false end
+  if H.empty()and drained(receipt)then return false end
+  if not current(receipt)then return true end
+  if receipt.State=="verified"then return receipt.VerifiedReleased==true or receipt.FinalRequestedAt~=nil end
   if not receipt.Notified and receipt.ReleasedAt then
    receipt.Notified=true
    H.warn("Hive conversion unconfirmed. Automatic conversion paused. Check Make Honey at your hive.")
@@ -57602,9 +57606,10 @@ return function(H)
   local prior=H.env.WallahiHiveConversionReceipt
   local fact=assert(H.facts(),"Hive conversion facts unavailable")
   if not H.owned(fact.hive,fact.platform)then return "unavailable"end
+  if prior and prior.State=="verified"then return "making",prior end
   local text,_,disabled=H.prompt(fact.platform)
   if text=="Stop Making Honey"then return "making"end
-  if text=="To Make Honey, Collect Pollen From Flower Fields"then return "empty"end
+  if text==emptyText then return disabled==true and H.empty()and "empty"or "unavailable"end
   if text~="Make Honey"or disabled or H.phase(fact.hive)~="Idle"then return "unavailable"end
   if not H.contact(fact.platform)then return "needs-position"end
   -- Let the approach settle, then cross a fresh server round trip while
@@ -57615,12 +57620,12 @@ return function(H)
   if not H.active()or not H.contact(fact.platform)or not H.owned(fact.hive,fact.platform)then return "unavailable"end
   text,_,disabled=H.prompt(fact.platform)
   if text=="Stop Making Honey"then return "making"end
-  if text=="To Make Honey, Collect Pollen From Flower Fields"then return "empty"end
+  if text==emptyText then return disabled==true and H.empty()and "empty"or "unavailable"end
   if text~="Make Honey"or disabled or (before.Pollen==0 and not before.HiveBalloon)then return "unavailable"end
   if not H.contact(fact.platform)or not H.active()or H.env.WallahiHiveConversionReceipt~=prior or not H.owned(fact.hive,fact.platform)
    or H.phase(fact.hive)~="Idle"then return "blocked"end
   local receipt={Owner=H.owner,Job=H.job,Hive=fact.hive,Platform=fact.platform,State="sent",
-   SentAt=H.clock(),BeforePhase="Idle",BeforePollen=before.Pollen}
+   SentAt=H.clock(),BeforePhase="Idle",BeforePollen=before.Pollen,BeforeToggles=before.Totals and before.Totals.NumHoneyToggles}
   watch(receipt)
   H.env.WallahiHiveConversionReceipt=receipt
   local ok,why=pcall(H.fire,fact.platform)
@@ -57634,12 +57639,13 @@ return function(H)
   end
   if not current(receipt)then return "blocked"end
   if receipt.State~="complete"then observe(receipt,H.phase(fact.hive))end
-  if receipt.State=="complete"then return "empty"end
+  if receipt.State=="complete"then return "ended",receipt end
   if receipt.State=="verified"then return "making",receipt end
   return "pending",receipt
  end
  function api.awaitCycle(receipt)
   -- No remote polling, item use, route launch or toggle during the wait.
+  -- A single final snapshot can confirm an observed empty prompt.
   -- Keep the phase listener alive even if farming is subsequently cancelled.
   if not current(receipt)then return false end
   -- The live Produced transition took 34.68s. Keep a full minute from
@@ -57647,20 +57653,23 @@ return function(H)
   local sent=receipt.SentAt or H.clock()
   local deadline=math.max(sent+60,(receipt.ServerObservedAt or sent)+15)
   while current(receipt)do
-   if receipt.State=="complete"then return true end
    if not H.active()then return false end
-   if receipt.State~="verified"and H.clock()>=deadline then
+   if receipt.Drained or H.empty()and drained(receipt)then return true end
+   if not current(receipt)or receipt.State=="complete"then return false end
+   if receipt.State=="verified"then
+    if receipt.FinalRequestedAt or H.clock()>=(receipt.ObservedAt or sent)+300 then
+     receipt.VerifiedReleased=true
+     return false
+    end
+   elseif H.clock()>=deadline then
     receipt.ReleasedAt=H.clock()
     api.blocked()
-    return receipt.State=="complete"
+    return current(receipt)and receipt.Drained==true
    end
    if not H.contact(receipt.Platform)or not current(receipt)then return false end
    H.wait()
    if not current(receipt)then return false end
    if receipt.State~="complete"then observe(receipt,H.phase(receipt.Hive))end
-   if (receipt.State=="sent"or receipt.State=="uncertain")and H.empty()then
-    api.blocked()
-   end
   end
   return false
  end
@@ -57750,77 +57759,42 @@ convertHoney = function()
 				logger.log("Converting hive balloon")
 			end
 
-			local attempted
-			while not (not cfg.convert.convertHoney and not cfg.convert.convertHiveBalloon or not shouldConvert(nil, true)) do
-				if not RunService.Heartbeat:Wait() then
-					break
+			if not shouldConvert(nil,true)or not RunService.Heartbeat:Wait()or hiveConversion.blocked()then return false end
+			closePopups()
+
+			if not (not cfg.toys.enabled or not cfg.boosters.enabled2 or not cfg.boosters.allowed) then
+				pickBoostedField(nil, true)
+			end
+
+			if not atOwnedConversionPad() then
+				local approach=assert(ownedHiveApproach(),"Owned hive approach unavailable")
+				local reached,why=pcall(goTo,approach,"Hive")
+				if not reached and (not cfg or state.stop or not atOwnedConversionPad()) then error(why,0) end
+			end
+
+			if not (not cfg.convert.convertHiveBalloon or not cfg.convert.useEnzymesBalloon or not getHiveBalloon()) then
+				useItems({ Skip = true, Enzymes = true })
+			end
+
+			if not (not cfg.beesmas.coolbreeze or buffs.CoolBreeze) then
+				local ok = not cache.Materials.snowflake
+
+				if not ok then
+					local snowflake = cache.Materials.snowflake
+					ok = not not (os.time() - snowflake > 3)
 				end
-				if hiveConversion.blocked()then return false end
-				if attempted and attempted.State=="complete"then break end
-				local v124 = false
 
-				local ok2, result = pcall(function()
-					closePopups()
-
-					if not (not cfg.toys.enabled or not cfg.boosters.enabled2 or not cfg.boosters.allowed) then
-						pickBoostedField(nil, true)
+				if ok then
+					if inventory:Use("Snowflake", true) then
+						cache.Materials.snowflake = os.time()
 					end
-
-					if not atOwnedConversionPad() then
-						local approach=assert(ownedHiveApproach(),"Owned hive approach unavailable")
-						local reached,why=pcall(goTo,approach,"Hive")
-						if not reached and (not cfg or state.stop or not atOwnedConversionPad()) then error(why,0) end
-					end
-
-					if not (not cfg.convert.convertHiveBalloon or not cfg.convert.useEnzymesBalloon or not getHiveBalloon()) then
-						useItems({ Skip = true, Enzymes = true })
-					end
-
-					if not (not cfg.beesmas.coolbreeze or buffs.CoolBreeze) then
-						local ok = not cache.Materials.snowflake
-
-						if not ok then
-							local snowflake = cache.Materials.snowflake
-							ok = not not (os.time() - snowflake > 3)
-						end
-
-						if ok then
-							if inventory:Use("Snowflake", true) then
-								cache.Materials.snowflake = os.time()
-							end
-						end
-					end
-
-					reportStatus(2)
-					local conversionState,observed=hiveConversion.step()
-                    attempted=observed or getgenv().WallahiHiveConversionReceipt
-                    if conversionState=="blocked"then return "blocked"end
-                    if conversionState=="empty"then v124=true
-                    elseif conversionState=="needs-position"then error("Native owned-hive interaction area is not confirmed",0)
-                    elseif conversionState=="unavailable"then error("Native owned-hive conversion is unavailable",0)end
-                    if conversionState=="pending"or conversionState=="making"and attempted and attempted.State=="verified"then
-                        if not hiveConversion.awaitCycle(attempted)then return "blocked"end
-                        v124=true
-                    end
-
-				end)
-
-				if not ok2 then error(result,0)end
-				if result=="blocked"then return false end
-				if not ok2 and not (result == "return" or string.find(result, "invalid key to 'next'", 1, true)) then
-					task.wait()
-					logger.warn(result)
-					task.wait(1)
-					task.wait(1)
-					reportStatus(2)
-				elseif not v124 then
-					task.wait(1)
-					reportStatus(2)
-				else
-					break
 				end
 			end
 
+			reportStatus(2)
+			local conversionState,attempted=hiveConversion.step()
+			if not attempted or (conversionState~="pending"and conversionState~="making"and conversionState~="ended")then return false end
+			if not hiveConversion.awaitCycle(attempted)then return false end
 			task.wait(5)
 			state.conversions = state.conversions + 1
 		end
