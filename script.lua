@@ -1846,7 +1846,7 @@ local wallahiStartupCheckpoint = (function()
     local started = os.clock()
     local lastYield = started
     local finished = false
-    local progress = {Build = "visible-walk-13", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
+    local progress = {Build = "visible-walk-14", Stage = "modules", Yields = 0, StartedAt = started, Complete = false}
     _G.WallahiStartup = progress
     if type(getgenv) == "function"then getgenv().WallahiStartup = progress end
     return function(stage, complete)
@@ -56970,7 +56970,9 @@ end)()
 			end
 		end
 
+		local hiveConversion
 		shouldConvert = function(v124, v125)
+			if not v125 and hiveConversion.blocked()then return false end
 			local bagFill = bagPercent()
 
 			if not (not v124 or not cfg.convert.convertHoney or not (not buffs.FestiveBlessing and not not (cfg.convert.convertHoneyAt <= bagFill))) then
@@ -57500,40 +57502,106 @@ end)()
 			end
 		end
 
-		local observeHiveConversion=(function()
--- One native hive conversion command, followed by passive server-state observation.
+		hiveConversion=(function()
+-- PlayerHiveCommand is fire-and-forget. Observe the replicated phase before
+-- dispatch, even if the farming task gets cancelled during the native call.
 return function(H)
- return function()
-  local fact=assert(H.facts(),'Hive conversion facts unavailable')
-  assert(fact.hive and fact.platform,'Owned hive is unavailable')
-  local text,_,disabled=H.prompt(fact.platform)
-  local receipt=H.env.WallahiHiveConversionReceipt
-  if receipt and(receipt.State=='sent'or receipt.State=='uncertain')then
-   assert(receipt.Owner==H.owner and receipt.Job==H.job and receipt.Hive==fact.hive,'Unresolved conversion belongs to another hive/session')
-   if text=='Stop Making Honey'then receipt.State='verified';receipt.ObservedAt=H.clock();return 'making'end
-   if fact.pollen<=0 and fact.balloon<=0 then receipt.State='complete';receipt.ObservedAt=H.clock();return 'empty'end
-   return 'pending'
+ local api={}
+ local watched
+ local function current(receipt)
+  return receipt==H.env.WallahiHiveConversionReceipt and receipt.Owner==H.owner and receipt.Job==H.job
+   and H.owned(receipt.Hive,receipt.Platform)
+ end
+ local function observe(receipt,phase)
+  if not current(receipt)or type(phase)~="string"or phase==""then return end
+  if phase~="Idle"then
+   receipt.State="verified";receipt.ObservedPhase=phase;receipt.ObservedAt=H.clock()
+  elseif receipt.State=="verified"then
+   receipt.State="complete";receipt.EndedAt=H.clock()
   end
-  if text=='Stop Making Honey'then return 'making'end
-  if text=='To Make Honey, Collect Pollen From Flower Fields'then return 'empty'end
-  if text~='Make Honey'or disabled==true then return 'unavailable'end
-  if H.search()~=fact.platform then return 'needs-position'end
-  receipt={Owner=H.owner,Job=H.job,Hive=fact.hive,State='sent',SentAt=H.clock(),BeforePhase=fact.phase,BeforePollen=fact.pollen}
+ end
+ local function watch(receipt)
+  if watched==receipt then return end
+  H.watch(receipt.Hive,function(phase)
+   if receipt.State~="complete"then observe(receipt,phase)end
+  end)
+  watched=receipt
+ end
+ -- A loader replacement may inherit a sent receipt while Autofarm is paused.
+ -- Subscribe immediately so even a complete manual cycle can be observed.
+ local old=H.env.WallahiHiveConversionReceipt
+ if old and (old.State=="sent"or old.State=="uncertain")and current(old)then
+  watch(old)
+  observe(old,H.phase(old.Hive))
+ end
+ function api.blocked()
+  local receipt=H.env.WallahiHiveConversionReceipt
+  if not receipt or receipt.State~="sent"and receipt.State~="uncertain"then return false end
+  local fact=H.facts()
+  if not fact or receipt.Hive~=fact.hive or not current(receipt)then
+   return true
+  end
+  receipt.Platform=receipt.Platform or fact.platform
+  watch(receipt)
+  observe(receipt,H.phase(receipt.Hive))
+  if receipt.State=="verified"or receipt.State=="complete"then return false end
+  if fact.pollen==0 and not fact.balloon and H.prompt(fact.platform)=="To Make Honey, Collect Pollen From Flower Fields"then
+   receipt.State="complete";receipt.EndedAt=H.clock();return false
+  end
+  if not receipt.Notified then
+   receipt.Notified=true
+   H.warn("Hive conversion unconfirmed. Automatic conversion paused. Check Make Honey at your hive.")
+  end
+  return true
+ end
+ function api.step()
+  if api.blocked()then return "blocked"end
+  local prior=H.env.WallahiHiveConversionReceipt
+  local fact=assert(H.facts(),"Hive conversion facts unavailable")
+  if not H.owned(fact.hive,fact.platform)then return "unavailable"end
+  local text,_,disabled=H.prompt(fact.platform)
+  if text=="Stop Making Honey"then return "making"end
+  if text=="To Make Honey, Collect Pollen From Flower Fields"then return "empty"end
+  if text~="Make Honey"or disabled or H.phase(fact.hive)~="Idle"then return "unavailable"end
+  if not H.contact(fact.platform)then return "needs-position"end
+  if H.env.WallahiHiveConversionReceipt~=prior or not H.owned(fact.hive,fact.platform)
+   or H.phase(fact.hive)~="Idle"then return "blocked"end
+  local receipt={Owner=H.owner,Job=H.job,Hive=fact.hive,Platform=fact.platform,State="sent",
+   SentAt=H.clock(),BeforePhase="Idle",BeforePollen=fact.pollen}
+  watch(receipt)
   H.env.WallahiHiveConversionReceipt=receipt
   local ok,why=pcall(H.fire,fact.platform)
-  if not ok then receipt.State='uncertain';receipt.Error=tostring(why);error('Native conversion command outcome is unknown; no replay',0)end
-  return 'pending'
+  if not ok and receipt.State=="sent"then receipt.State="uncertain";receipt.Error=tostring(why)end
+  if receipt.State~="complete"then observe(receipt,H.phase(fact.hive))end
+  if receipt.State=="complete"then return "empty"end
+  if receipt.State=="verified"then return "making"end
+  return "pending"
  end
+ return api
 end
 
 end)()({env=getgenv(),owner=localPlayer.UserId,job=game.JobId,clock=os.clock,
  facts=function()
   local hive=localPlayer.Honeycomb.Value;local stats=gameApi:Cache();local balloon=stats.HiveBalloon
-  return{hive=hive,platform=hive and hive.Platform.Value,phase=hive and hive.Phase.Value,
-   pollen=stats.Pollen or 0,balloon=type(balloon)=="table"and(balloon.Pollen or 0)or 0}
+  return{hive=hive,platform=hive and hive.Platform.Value,pollen=stats.Pollen,balloon=balloon}
  end,
+ owned=function(hive,platform)
+  if not hive or localPlayer.Honeycomb.Value~=hive or hive.Owner.Value~=localPlayer then return false end
+  local pad=hive.Platform.Value
+  return pad and(not platform or platform==pad)and pad.PlayerRef and pad.PlayerRef.Value==localPlayer
+ end,
+ phase=function(hive)return hive.Phase.Value end,
+ watch=function(hive,changed)
+  connections:Cancel("hiveConversionPhase")
+  connections:Add("hiveConversionPhase",hive.Phase.Changed:Connect(changed))
+ end,
+ warn=function(message)logger.warn(message);ui.Notify("Hive conversion",message)end,
  prompt=function(platform)return secureCall(require(game.ReplicatedStorage.Activatables.Hives).ButtonText,localPlayer,platform)end,
- search=function()return secureCall(require(game.ReplicatedStorage.Activatables.Hives).Search,localPlayer)end,
+ contact=function(platform)
+  if secureCall(require(game.ReplicatedStorage.Activatables.Hives).Search,localPlayer)~=platform then return false end
+  local h=getHumanoid()
+  return h and h.Health>0 and h.FloorMaterial and h.FloorMaterial~=Enum.Material.Air and not state.stop
+ end,
  fire=function(platform)secureCall(gameApi.Hives,localPlayer,platform)end})
 
 local function ownedHiveApproach()
@@ -57560,6 +57628,7 @@ local function atOwnedConversionPad()
 end
 
 convertHoney = function()
+			if hiveConversion.blocked()then return false end
 			local ok = not cfg.convert.convertHiveBalloon or not getHiveBalloon()
 
 			if ok then
@@ -57574,10 +57643,13 @@ convertHoney = function()
 				logger.log("Converting hive balloon")
 			end
 
+			local attempted
 			while not (not cfg.convert.convertHoney and not cfg.convert.convertHiveBalloon or not shouldConvert(nil, true)) do
 				if not RunService.Heartbeat:Wait() then
 					break
 				end
+				if hiveConversion.blocked()then return false end
+				if attempted and attempted.State=="complete"then break end
 				local v124 = false
 
 				local ok2, result = pcall(function()
@@ -57613,15 +57685,18 @@ convertHoney = function()
 					end
 
 					reportStatus(2)
-					local conversionState=observeHiveConversion()
+					local conversionState=hiveConversion.step()
+                    attempted=getgenv().WallahiHiveConversionReceipt
+                    if conversionState=="blocked"then return "blocked"end
                     if conversionState=="empty"then v124=true
                     elseif conversionState=="needs-position"then error("Native owned-hive interaction area is not confirmed",0)
                     elseif conversionState=="unavailable"then error("Native owned-hive conversion is unavailable",0)end
-                    -- pending/making: remain here, observe silently, never toggle again.
+                    -- A new send gets the ordinary conversion observation pass.
 
 				end)
 
 				if not ok2 then error(result,0)end
+				if result=="blocked"then return false end
 				if not ok2 and not (result == "return" or string.find(result, "invalid key to 'next'", 1, true)) then
 					task.wait()
 					logger.warn(result)
